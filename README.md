@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/hero.png" alt="Region-Free Clock" width="820">
+  <img src="docs/hero-en.png" alt="Region-Free Clock" width="620">
 </p>
 
 <h1 align="center">Region-Free Clock</h1>
@@ -28,16 +28,6 @@
 </p>
 
 ---
-
-## Why
-
-Windows ties the taskbar clock to the system time zone. Need Novosibirsk time while
-your machine lives in Zurich? The usual advice is "change your time zone" — which
-breaks every timestamp, calendar entry and log on the machine.
-
-**Region-Free Clock draws its own clock over the taskbar clock.** Windows keeps its
-time zone; you see the time you actually need. Like a region-free DVD player, but
-for time.
 
 ## What you get
 
@@ -139,7 +129,6 @@ No system settings are modified and nothing is injected into Explorer.
 ```powershell
 python -m pip install PySide6 tzdata pyinstaller pillow
 python tools\make_icon.py
-python tools\make_hero.py
 python tools\make_screenshot.py
 python -m PyInstaller --noconfirm --clean region-free-clock.spec
 ```

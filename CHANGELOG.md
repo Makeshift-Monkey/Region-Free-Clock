@@ -3,6 +3,28 @@
 All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.1] — 2026-11-30
+
+### Added
+
+- **Paste a profile from the clipboard** (`↙` button next to load/save/share).
+- Weekday and month names (`%A`, `%a`, `%B`, `%b`) now follow the application
+  language: `Понедельник` in Russian, `Monday` in English.
+
+### Changed
+
+- The extra-fields list is compact and top-aligned instead of stretching rows
+  across the whole tab; a scrollbar appears only when needed.
+- The context menu is brought to the front after the click and no longer hides
+  under the taskbar. The tooltip is placed just outside the taskbar edge.
+- Store-style hero image on the project page; the "Why" section was removed.
+
+### Fixed
+
+- If the taskbar refuses reparenting (a shell glitch leaves `SetParent` failing
+  with `ERROR_INVALID_PARAMETER`), the overlay now falls back to a normal
+  topmost window instead of becoming an invisible child of the desktop.
+
 ## [1.1.0] — 2026-11-30
 
 ### Added

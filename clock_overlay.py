@@ -40,7 +40,7 @@ from zoneinfo import ZoneInfo, available_timezones
 
 APP_NAME = "Region-Free Clock"
 APP_ID = "RegionFreeClock"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 
 
 # --------------------------------------------------------------------------
@@ -129,6 +129,10 @@ STRINGS = {
     "profile_export": ("Сохранить профиль…", "Save profile…"),
     "profile_share": ("Поделиться: скопировать профиль в буфер обмена",
                       "Share: copy the profile to the clipboard"),
+    "profile_paste": ("Вставить профиль из буфера обмена",
+                      "Paste a profile from the clipboard"),
+    "profile_paste_empty": ("В буфере обмена нет профиля.",
+                            "The clipboard does not contain a profile."),
     "profile_rename_title": ("Имя профиля", "Profile name"),
     "profile_name_base": ("Профиль", "Profile"),
     "profile_delete_last": ("Нельзя удалить единственный профиль.",
@@ -177,6 +181,83 @@ def set_language(code: str) -> None:
     store = load_store()
     store["language"] = LANG
     save_store()
+
+
+_MONTHS_FULL = {
+    "en": ("January", "February", "March", "April", "May", "June", "July",
+           "August", "September", "October", "November", "December"),
+    "ru": ("января", "февраля", "марта", "апреля", "мая", "июня", "июля",
+           "августа", "сентября", "октября", "ноября", "декабря"),
+}
+_MONTHS_ABBR = {
+    "en": ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+    "ru": ("янв", "фев", "мар", "апр", "мая", "июн",
+           "июл", "авг", "сен", "окт", "ноя", "дек"),
+}
+_WEEKDAYS_FULL = {
+    "en": ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
+           "Saturday", "Sunday"),
+    "ru": ("Понедельник", "Вторник", "Среда", "Четверг", "Пятница",
+           "Суббота", "Воскресенье"),
+}
+_WEEKDAYS_ABBR = {
+    "en": ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+    "ru": ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"),
+}
+
+
+def localized_strftime(dt, fmt: str) -> str:
+    """strftime, у которого %A/%a/%B/%b берутся из языка программы."""
+    if not fmt:
+        return ""
+    lang = current_language()
+    result = []
+    buf = []
+
+    def flush():
+        if buf:
+            result.append(dt.strftime("".join(buf)))
+            buf.clear()
+
+    i = 0
+    while i < len(fmt):
+        ch = fmt[i]
+        if ch == "%" and i + 1 < len(fmt):
+            code = fmt[i + 1]
+            if code == "%":
+                flush()
+                result.append("%")
+                i += 2
+                continue
+            if code == "A":
+                flush()
+                result.append(_WEEKDAYS_FULL[lang][dt.weekday()])
+                i += 2
+                continue
+            if code == "a":
+                flush()
+                result.append(_WEEKDAYS_ABBR[lang][dt.weekday()])
+                i += 2
+                continue
+            if code == "B":
+                flush()
+                result.append(_MONTHS_FULL[lang][dt.month - 1])
+                i += 2
+                continue
+            if code == "b":
+                flush()
+                result.append(_MONTHS_ABBR[lang][dt.month - 1])
+                i += 2
+                continue
+            buf.append(ch)
+            buf.append(code)
+            i += 2
+            continue
+        buf.append(ch)
+        i += 1
+    flush()
+    return "".join(result)
 
 
 DEFAULTS = {
@@ -840,6 +921,14 @@ def embed_overlay_in_tray(widget: QWidget) -> bool:
             if _ga_parent(hwnd) not in (0, desktop):
                 user32.SetParent(ctypes.c_void_p(hwnd), None)
             user32.SetParent(ctypes.c_void_p(hwnd), ctypes.c_void_p(tray))
+            if _ga_parent(hwnd) != tray:
+                # Не вышло (бывает ERROR_INVALID_PARAMETER) — оставляем окно
+                # обычным topmost-окном поверх панели, без WS_CHILD.
+                style = user32.GetWindowLongW(hwnd, GWL_STYLE)
+                if style & WS_CHILD:
+                    user32.SetWindowLongW(
+                        hwnd, GWL_STYLE, ctypes.c_long(style & ~WS_CHILD).value)
+                return False
 
         style = user32.GetWindowLongW(hwnd, GWL_STYLE)
         new_style = (style | WS_CHILD) & ~WS_POPUP
@@ -925,12 +1014,22 @@ def force_topmost(widget: QWidget) -> None:
         pass
 
 
-def force_window_topmost(hwnd: int) -> None:
-    """Поднять произвольное окно (например, QMenu) поверх трея."""
+def force_window_topmost(hwnd: int, detach_owner: bool = False) -> None:
+    """Поднять произвольное окно (например, QMenu) поверх трея.
+
+    detach_owner — отвязать окно от владельца. Подсказка и меню являются
+    owned-окнами оверлея, а оверлей живёт внутри панели задач: из-за этого
+    панель перекрывает их, сколько бы раз мы ни поднимали окно.
+    """
     if sys.platform != "win32" or not hwnd:
         return
     try:
-        ctypes.windll.user32.SetWindowPos(
+        user32 = ctypes.windll.user32
+        if detach_owner:
+            getter, setter = _owner_getter_setter()
+            if getter(int(hwnd), GWLP_HWNDPARENT):
+                setter(int(hwnd), GWLP_HWNDPARENT, 0)
+        user32.SetWindowPos(
             int(hwnd), HWND_TOPMOST, 0, 0, 0, 0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)
     except Exception:
@@ -1134,6 +1233,7 @@ class ClockOverlay(QWidget):
         self._last_opacity = -1.0
         self._tray_embedded = False
         self._last_tray_hwnd = 0
+        self._embed_fail_until = 0.0
         self._menu_open = False
         self._shell_guard = None
         # Кэш состояния для дешёвого опроса: пока ничего не меняется,
@@ -1235,8 +1335,15 @@ class ClockOverlay(QWidget):
         if tray != self._last_tray_hwnd:
             self._tray_embedded = False
             self._last_tray_hwnd = tray
-        if not self._tray_embedded or not is_tray_child(self):
-            self._tray_embedded = embed_overlay_in_tray(self)
+            self._embed_fail_until = 0.0
+        if self._tray_embedded and is_tray_child(self):
+            return True
+        # Не долбим SetParent каждые 16 мс, если он стабильно не проходит.
+        if time.monotonic() < self._embed_fail_until:
+            return False
+        ok = embed_overlay_in_tray(self)
+        self._tray_embedded = bool(ok)
+        self._embed_fail_until = 0.0 if ok else time.monotonic() + 2.0
         return self._tray_embedded
 
     def _geometry_drifted(self) -> bool:
@@ -1292,7 +1399,7 @@ class ClockOverlay(QWidget):
         main_font.setBold(bool(self.cfg.get("font_bold", False)))
         fmt = self.cfg.get("time_format") or "%H:%M"
         segments = [{
-            "text": now.strftime(fmt),
+            "text": localized_strftime(now, fmt),
             "font": main_font,
             "color": QColor(self.cfg["font_color"]),
             "gap": 0,
@@ -1302,7 +1409,7 @@ class ClockOverlay(QWidget):
 
         for extra in self.cfg.get("extras", []):
             try:
-                text = now.strftime(extra.get("format") or "%S")
+                text = localized_strftime(now, extra.get("format") or "%S")
             except Exception:
                 text = ""
             if not text:
@@ -1419,12 +1526,13 @@ class ClockOverlay(QWidget):
         if now is None:
             return None
         try:
-            parts = [now.strftime(self.cfg.get("time_format") or "%H:%M")]
+            parts = [localized_strftime(now,
+                                        self.cfg.get("time_format") or "%H:%M")]
         except Exception:
             parts = ["--:--"]
         for extra in self.cfg.get("extras", []):
             try:
-                parts.append(now.strftime(extra.get("format") or "%S"))
+                parts.append(localized_strftime(now, extra.get("format") or "%S"))
             except Exception:
                 parts.append("")
         return tuple(parts)
@@ -1437,7 +1545,10 @@ class ClockOverlay(QWidget):
         self._update_tooltip_visibility()
         if self.tooltip.isVisible():
             # «Пуск» и другие topmost-окна поднимаются выше — вернуть подсказку.
-            force_window_topmost(int(self.tooltip.winId()))
+            force_window_topmost(int(self.tooltip.winId()), detach_owner=True)
+        if self._menu_open and self._menu.isVisible():
+            # Контекстное меню тоже может уехать под панель задач.
+            force_window_topmost(int(self._menu.winId()), detach_owner=True)
 
         # Поднимаем окно: сразу по событию оболочки, всегда пока курсор
         # у панели (там появляются превью), и раз в 0.5 с для страховки.
@@ -1527,11 +1638,11 @@ class ClockOverlay(QWidget):
         now = self._now()
         local_name = datetime.now().astimezone().tzname() or tr("system")
         entries = [("%s (%s)" % (tr("system"), local_name),
-                    datetime.now().strftime(fmt))]
+                    localized_strftime(datetime.now(), fmt))]
         tz_name = self.cfg.get("overlay_tz", "Asia/Novosibirsk")
         if now is not None:
             label = tz_name.split("/")[-1].replace("_", " ")
-            entries.append((label, now.strftime(fmt)))
+            entries.append((label, localized_strftime(now, fmt)))
         return entries
 
     def _show_tooltip(self):
@@ -1540,36 +1651,33 @@ class ClockOverlay(QWidget):
         geo = self._screen_rect()
         size = self.tooltip.size()
         screen = self.screen().availableGeometry()
-        home = taskbar_state().get("home") or (0, 0, 0, 0)
-        dpr = self.devicePixelRatioF() or 1.0
-        bar = (home[0] / dpr, home[1] / dpr, home[2] / dpr, home[3] / dpr)
-        bar_vertical = (bar[2] - bar[0]) < (bar[3] - bar[1])
-
         x = geo.right() + 8
         if x + size.width() > screen.right():
             x = geo.left() - size.width() - 8
         y = max(screen.top(), min(geo.top(), screen.bottom() - size.height()))
 
-        # Не наезжать на панель задач: сбоку — вынести за её край,
-        # сверху/снизу — за её границу.
-        def overlaps(px, py):
-            return (px < bar[2] and px + size.width() > bar[0]
-                    and py < bar[3] and py + size.height() > bar[1])
-
-        if overlaps(x, y):
-            if bar_vertical:
-                x = int(bar[2]) + 8
+        # Подсказка не активируется, поэтому панель задач может её перекрыть.
+        # Ставим её вплотную к панели, но не поверх неё.
+        home = taskbar_state().get("home") or (0, 0, 0, 0)
+        dpr = self.devicePixelRatioF() or 1.0
+        bar = (home[0] / dpr, home[1] / dpr, home[2] / dpr, home[3] / dpr)
+        vertical = (bar[2] - bar[0]) < (bar[3] - bar[1])
+        overlaps = (x < bar[2] and x + size.width() > bar[0]
+                    and y < bar[3] and y + size.height() > bar[1])
+        if overlaps:
+            if vertical:
+                x = bar[2] + 8
                 if x + size.width() > screen.right():
-                    x = int(bar[0]) - size.width() - 8
+                    x = bar[0] - size.width() - 8
             else:
-                y = int(bar[1]) - size.height() - 8
+                y = bar[1] - size.height() - 8
                 if y < screen.top():
-                    y = int(bar[3]) + 8
+                    y = bar[3] + 8
 
         self.tooltip.move(int(x), int(y))
         self.tooltip.show()
         self.tooltip.raise_()
-        force_window_topmost(int(self.tooltip.winId()))
+        force_window_topmost(int(self.tooltip.winId()), detach_owner=True)
 
     def _update_tooltip_visibility(self):
         if not self.isVisible() or self._mode is not None or self._menu_open:
@@ -1744,12 +1852,16 @@ class ClockOverlay(QWidget):
     # -- меню / настройки --------------------------------------------------
 
     def _raise_menu(self, menu: QMenu):
-        # popup создаёт native HWND лениво, поднимаем его сразу после показа.
+        # popup создаёт native HWND лениво, поднимаем его сразу после показа
+        # и ещё раз чуть позже: меню «Пуск» успевает всплыть сверху.
         def _raise():
             win = menu.windowHandle()
             if win is not None:
-                force_window_topmost(int(win.winId()))
+                force_window_topmost(int(win.winId()), detach_owner=True)
+                menu.raise_()
         QTimer.singleShot(0, _raise)
+        QTimer.singleShot(60, _raise)
+        QTimer.singleShot(180, _raise)
 
     def _on_menu_show(self):
         self._menu_open = True
@@ -1761,8 +1873,8 @@ class ClockOverlay(QWidget):
 
     def _show_context_menu(self, global_pos: QPoint):
         self._on_menu_show()
-        self._raise_menu(self._menu)
         self._menu.popup(global_pos)
+        self._raise_menu(self._menu)
 
     def _build_menu(self) -> QMenu:
         menu = QMenu(None)
@@ -1991,6 +2103,7 @@ class SettingsDialog(QDialog):
         bar.addSpacing(10)
         bar.addWidget(icon_button("↓", tr("profile_import"), self._profile_import))
         bar.addWidget(icon_button("↑", tr("profile_export"), self._profile_export))
+        bar.addWidget(icon_button("↙", tr("profile_paste"), self._profile_paste))
         bar.addWidget(icon_button("↗", tr("profile_share"), self._profile_share))
         bar.addStretch(1)
 
@@ -2119,6 +2232,23 @@ class SettingsDialog(QDialog):
         QMessageBox.information(self, tr("profile_share"),
                                 tr("profile_share_done"))
 
+    def _profile_paste(self):
+        text = QApplication.clipboard().text() or ""
+        if not text.strip():
+            QMessageBox.warning(self, tr("profile_paste"),
+                                tr("profile_paste_empty"))
+            return
+        try:
+            data = json.loads(text)
+            if not isinstance(data, dict):
+                raise ValueError("not an object")
+        except Exception:
+            QMessageBox.warning(self, tr("profile_paste"),
+                                tr("profile_import_error"))
+            return
+        self.on_profile("import", data)
+        self._reload_from_store()
+
     def _on_language(self, index):
         if self._loading or index < 0:
             return
@@ -2246,6 +2376,7 @@ class SettingsDialog(QDialog):
         layout.addWidget(hint)
 
         header = QHBoxLayout()
+        header.setContentsMargins(6, 0, 6, 0)
         for text, width in ((tr("col_format"), 70), (tr("col_side"), 90),
                             (tr("col_align"), 90), (tr("col_font"), 110),
                             (tr("col_size"), 60), (tr("col_gap"), 60),
@@ -2260,7 +2391,8 @@ class SettingsDialog(QDialog):
 
         self._extras_host = QWidget()
         self._extras_layout = QVBoxLayout(self._extras_host)
-        self._extras_layout.setContentsMargins(0, 0, 0, 0)
+        self._extras_layout.setContentsMargins(6, 6, 6, 6)
+        self._extras_layout.setSpacing(6)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(self._extras_host)
@@ -2378,6 +2510,8 @@ class SettingsDialog(QDialog):
         self._clear_extras_layout()
         for extra in self._extras:
             self._extras_layout.addWidget(self._extra_row(extra))
+        # Прижимаем строки к верху: иначе layout растягивает их на всю высоту.
+        self._extras_layout.addStretch(1)
 
     def _extra_row(self, extra: dict) -> QWidget:
         row = QWidget()
@@ -2657,3 +2791,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

@@ -1,9 +1,9 @@
-﻿; Region-Free Clock â€” ÑƒÑÑ‚Ð°Ð½Ð¾Ð²Ñ‰Ð¸Ðº (Inno Setup 6/7)
+; Region-Free Clock â€” ÑƒÑÑ‚Ð°Ð½Ð¾Ð²Ñ‰Ð¸Ðº (Inno Setup 6/7)
 ; Ð¡Ð±Ð¾Ñ€ÐºÐ°:  ISCC.exe installer\region-free-clock.iss
 ; Ð¢Ñ€ÐµÐ±ÑƒÐµÑ‚ Ð·Ð°Ñ€Ð°Ð½ÐµÐµ ÑÐ¾Ð±Ñ€Ð°Ð½Ð½Ñ‹Ð¹ dist\Region-Free-Clock\ (ÑÐ¼. region-free-clock.spec)
 
 #define AppName "Region-Free Clock"
-#define AppVersion "1.1.0"
+#define AppVersion "1.1.1"
 #define AppExe "Region-Free-Clock.exe"
 #define AppPublisher "Makeshift Monkey"
 #define AppUrl "https://github.com/Makeshift-Monkey/Region-Free-Clock"
@@ -103,4 +103,5 @@ begin
       DelTree(ExpandConstant('{userappdata}\RegionFreeClock'), True, True, True);
   end;
 end;
+
 

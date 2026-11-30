@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/hero-ru.png" alt="Region-Free Clock" width="820">
+  <img src="docs/hero-ru.png" alt="Region-Free Clock" width="620">
 </p>
 
 <h1 align="center">Region-Free Clock</h1>
@@ -28,16 +28,6 @@
 </p>
 
 ---
-
-## Зачем
-
-Windows жёстко привязывает часы в панели задач к системному часовому поясу. Нужно
-время Новосибирска, а машина живёт в Цюрихе? Обычный совет — «смени часовой пояс»,
-но тогда ломаются все метки времени, календарь и логи.
-
-**Region-Free Clock рисует собственные часы поверх часов в панели задач.** Windows
-остаётся в своём поясе, а вы видите нужное время. Как region-free DVD-плеер, только
-про время.
 
 ## Что внутри
 
@@ -140,7 +130,6 @@ Windows жёстко привязывает часы в панели задач 
 ```powershell
 python -m pip install PySide6 tzdata pyinstaller pillow
 python tools\make_icon.py
-python tools\make_hero.py
 python tools\make_screenshot.py
 python -m PyInstaller --noconfirm --clean region-free-clock.spec
 ```
