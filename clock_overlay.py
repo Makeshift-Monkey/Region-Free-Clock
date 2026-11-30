@@ -11,6 +11,7 @@ Region-Free Clock — показывает выбранное время пов�
   Наведение курсора    - подсказка
 """
 
+import copy
 import ctypes
 import json
 import os
@@ -19,14 +20,16 @@ import sys
 import time
 from datetime import datetime
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer
+from PySide6.QtCore import (QEvent, QLocale, QPoint, QRect, QRectF, QSize, Qt,
+                            QTimer)
 from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QFontMetricsF,
-                           QIcon, QPainter, QPen, QPixmap)
+                           QIcon, QPainter, QPalette, QPen, QPixmap)
 from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
-                               QDialog, QFontDialog, QFormLayout, QFrame,
-                               QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox,
-                               QPushButton, QScrollArea, QSlider, QSpinBox,
-                               QSystemTrayIcon, QTabWidget, QVBoxLayout, QWidget)
+                               QDialog, QFileDialog, QFontDialog, QFormLayout,
+                               QFrame, QHBoxLayout, QInputDialog, QLabel,
+                               QLineEdit, QMenu, QMessageBox, QPushButton,
+                               QScrollArea, QSlider, QSpinBox, QSystemTrayIcon,
+                               QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 from zoneinfo import ZoneInfo, available_timezones
 
@@ -37,7 +40,144 @@ from zoneinfo import ZoneInfo, available_timezones
 
 APP_NAME = "Region-Free Clock"
 APP_ID = "RegionFreeClock"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
+
+
+# --------------------------------------------------------------------------
+#  Локализация
+# --------------------------------------------------------------------------
+
+LANGUAGES = (("en", "English"), ("ru", "Русский"))
+
+STRINGS = {
+    # меню / трей
+    "menu_settings": ("Настройки…", "Settings…"),
+    "menu_lock": ("Закрепить положение и размер", "Lock position and size"),
+    "menu_reset": ("Подогнать под часы Windows", "Fit to Windows clock"),
+    "menu_quit": ("Выход", "Exit"),
+    "settings_title": ("Region-Free Clock — настройки",
+                       "Region-Free Clock — Settings"),
+    "system": ("Система", "System"),
+    # вкладки
+    "tab_appearance": ("Внешний вид", "Appearance"),
+    "tab_window": ("Окно", "Window"),
+    "tab_extras": ("Доп. поля", "Extra fields"),
+    # внешний вид
+    "timezone": ("Часовой пояс:", "Time zone:"),
+    "time_format": ("Формат времени:", "Time format:"),
+    "font": ("Шрифт:", "Font:"),
+    "font_size": ("Размер шрифта:", "Font size:"),
+    "preview": ("Предпросмотр:", "Preview:"),
+    "text_color": ("Цвет текста:", "Text color:"),
+    "show_bg": ("Показывать фон", "Show background"),
+    "bg_color": ("Цвет фона:", "Background color:"),
+    "opacity": ("Прозрачность:", "Opacity:"),
+    "tooltip_font": ("Шрифт подсказки:", "Tooltip font:"),
+    # окно
+    "width": ("Ширина:", "Width:"),
+    "height": ("Высота:", "Height:"),
+    "pos_x": ("Позиция X:", "Position X:"),
+    "pos_y": ("Позиция Y:", "Position Y:"),
+    "locked": ("Закрепить положение и размер", "Lock position and size"),
+    "follow": ("Следовать за панелью задач (скрытие и анимация)",
+               "Follow the taskbar (auto-hide and slide)"),
+    "autostart": ("Запускать вместе с Windows", "Start with Windows"),
+    "fit_btn": ("Подогнать под часы Windows", "Fit to Windows clock"),
+    "fit_tip": ("Поставить часы ровно над часами Windows: позиция, размер "
+                "и кегль по умолчанию",
+                "Place the clock exactly over the Windows clock: default "
+                "position, size and font size"),
+    "fit_failed_title": ("Не удалось подогнать", "Could not fit"),
+    "fit_failed_text": ("Не нашёл часы Windows на панели задач.",
+                        "Could not find the Windows clock on the taskbar."),
+    "done": ("Готово", "Done"),
+    # доп. поля
+    "extras_hint": (
+        "Доп. поля относительно основного времени: сторона (слева/справа/"
+        "сверху/снизу), вертикальное выравнивание и отдельный шрифт.",
+        "Extra fields around the main time: side (left/right/top/bottom), "
+        "vertical alignment and its own font."),
+    "col_format": ("Формат", "Format"),
+    "col_side": ("Сторона", "Side"),
+    "col_align": ("Выравн.", "Align"),
+    "col_font": ("Шрифт", "Font"),
+    "col_size": ("Размер", "Size"),
+    "col_gap": ("Зазор", "Gap"),
+    "col_color": ("Цвет", "Color"),
+    "col_alpha": ("Прозр.", "Alpha"),
+    "add_field": ("Добавить поле", "Add field"),
+    "side_left": ("Слева", "Left"),
+    "side_right": ("Справа", "Right"),
+    "side_top": ("Сверху", "Top"),
+    "side_bottom": ("Снизу", "Bottom"),
+    "align_top": ("Сверху", "Top"),
+    "align_center": ("По центру", "Center"),
+    "align_bottom": ("Снизу", "Bottom"),
+    "remove_field": ("Удалить поле", "Remove field"),
+    "field_font_title": ("Шрифт доп. поля", "Extra field font"),
+    "field_color_title": ("Цвет поля", "Field color"),
+    "choose_font": ("Выберите шрифт", "Choose font"),
+    "bold_suffix": (" (жирный)", " (bold)"),
+    "bold_short": (" ж.", " B"),
+    # профили
+    "profiles": ("Профиль:", "Profile:"),
+    "profile_new": ("Новый профиль", "New profile"),
+    "profile_rename": ("Переименовать профиль", "Rename profile"),
+    "profile_delete": ("Удалить профиль", "Delete profile"),
+    "profile_reset": ("Сбросить настройки профиля", "Reset profile settings"),
+    "profile_import": ("Загрузить профиль…", "Load profile…"),
+    "profile_export": ("Сохранить профиль…", "Save profile…"),
+    "profile_share": ("Поделиться: скопировать профиль в буфер обмена",
+                      "Share: copy the profile to the clipboard"),
+    "profile_rename_title": ("Имя профиля", "Profile name"),
+    "profile_name_base": ("Профиль", "Profile"),
+    "profile_delete_last": ("Нельзя удалить единственный профиль.",
+                            "The last profile cannot be deleted."),
+    "profile_delete_confirm": ("Удалить профиль «{name}»?",
+                               "Delete profile \"{name}\"?"),
+    "profile_reset_confirm": (
+        "Сбросить профиль «{name}» к настройкам по умолчанию?",
+        "Reset profile \"{name}\" to defaults?"),
+    "profile_import_error": ("Не удалось прочитать файл профиля.",
+                             "Could not read the profile file."),
+    "profile_import_title": ("Загрузить профиль", "Load profile"),
+    "profile_export_title": ("Сохранить профиль", "Save profile"),
+    "profile_share_done": ("Профиль скопирован в буфер обмена.",
+                           "Profile copied to the clipboard."),
+    "file_filter": ("Профиль Region-Free Clock (*.json);;Все файлы (*.*)",
+                    "Region-Free Clock profile (*.json);;All files (*.*)"),
+    # язык
+    "language": ("Язык:", "Language:"),
+}
+
+LANG = None
+
+
+def current_language() -> str:
+    global LANG
+    if LANG is None:
+        LANG = load_store().get("language", "en")
+    return LANG
+
+
+def tr(key: str, **kwargs) -> str:
+    ru, en = STRINGS.get(key, (key, key))
+    text = en if current_language() == "en" else ru
+    if kwargs:
+        try:
+            text = text.format(**kwargs)
+        except Exception:
+            pass
+    return text
+
+
+def set_language(code: str) -> None:
+    global LANG
+    LANG = "ru" if code == "ru" else "en"
+    store = load_store()
+    store["language"] = LANG
+    save_store()
+
 
 DEFAULTS = {
     "pos_x": 40,
@@ -107,35 +247,119 @@ def config_exists() -> bool:
             or os.path.exists(legacy_config_path()))
 
 
-def load_config() -> dict:
-    _migrate_legacy_config()
-    cfg = dict(DEFAULTS)
-    cfg["extras"] = []
+_STORE = None
+
+
+def _fresh_cfg() -> dict:
+    return json.loads(json.dumps(DEFAULTS))
+
+
+def default_language() -> str:
     try:
-        with open(config_path(), "r", encoding="utf-8-sig") as f:
-            data = json.load(f)
-        if isinstance(data, dict):
-            for key in DEFAULTS:
-                if key in data:
-                    cfg[key] = data[key]
-            if not isinstance(cfg.get("extras"), list):
-                cfg["extras"] = []
-            cfg["extras"] = [e for e in cfg["extras"] if isinstance(e, dict)]
+        if QLocale.system().name().lower().startswith("ru"):
+            return "ru"
     except Exception:
         pass
+    return "en"
+
+
+def _merge_cfg(data) -> dict:
+    cfg = dict(DEFAULTS)
+    cfg["extras"] = []
+    if isinstance(data, dict):
+        for key in DEFAULTS:
+            if key in data:
+                cfg[key] = data[key]
+        if not isinstance(cfg.get("extras"), list):
+            cfg["extras"] = []
+        cfg["extras"] = [e for e in cfg["extras"] if isinstance(e, dict)]
     return cfg
 
 
-def save_config(cfg: dict) -> None:
+def _write_store(store: dict) -> None:
     try:
         path = config_path()
         parent = os.path.dirname(path)
         if parent:
             os.makedirs(parent, exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(cfg, f, indent=2, ensure_ascii=False)
+            json.dump(store, f, indent=2, ensure_ascii=False)
     except Exception as exc:
-        print("Не удалось сохранить настройки:", exc)
+        print("Failed to save settings:", exc)
+
+
+def load_store() -> dict:
+    """Язык + профили. Каждый профиль — полный набор настроек."""
+    global _STORE
+    if _STORE is not None:
+        return _STORE
+    _migrate_legacy_config()
+    raw = {}
+    try:
+        with open(config_path(), "r", encoding="utf-8-sig") as f:
+            raw = json.load(f)
+    except Exception:
+        raw = {}
+
+    needs_write = not (isinstance(raw, dict)
+                       and isinstance(raw.get("profiles"), dict) and raw["profiles"])
+    if not needs_write:
+        store = raw
+    else:
+        store = {"version": 2, "language": default_language(),
+                 "active": "Default", "profiles": {}}
+        if isinstance(raw, dict) and raw:
+            # Старый формат: один плоский конфиг — это профиль по умолчанию.
+            store["profiles"]["Default"] = _merge_cfg(raw)
+        else:
+            store["profiles"]["Default"] = _fresh_cfg()
+
+    if store.get("language") not in ("ru", "en"):
+        store["language"] = default_language()
+    profiles = store["profiles"]
+    for name in list(profiles.keys()):
+        if not isinstance(profiles[name], dict):
+            del profiles[name]
+        else:
+            profiles[name] = _merge_cfg(profiles[name])
+    if not profiles:
+        profiles["Default"] = _fresh_cfg()
+    if store.get("active") not in profiles:
+        store["active"] = next(iter(profiles))
+    _STORE = store
+    if needs_write:
+        # Сразу перевести файл в новый формат (профили).
+        _write_store(store)
+    return store
+
+
+def save_store() -> None:
+    _write_store(load_store())
+
+
+def load_config() -> dict:
+    store = load_store()
+    return store["profiles"][store["active"]]
+
+
+def save_config(cfg: dict) -> None:
+    store = load_store()
+    store["profiles"][store["active"]] = cfg
+    save_store()
+
+
+def profile_names() -> list:
+    return list(load_store()["profiles"].keys())
+
+
+def unique_profile_name(base: str) -> str:
+    names = profile_names()
+    if base not in names:
+        return base
+    i = 2
+    while "%s %d" % (base, i) in names:
+        i += 1
+    return "%s %d" % (base, i)
 
 
 def all_zones() -> list:
@@ -226,7 +450,7 @@ def set_autostart(enabled: bool) -> bool:
                     os.remove(path)
         return True
     except Exception as exc:
-        print("Автозапуск:", exc)
+        print("Autostart:", exc)
         return False
 
 
@@ -563,13 +787,30 @@ def _owner_getter_setter():
     return getter, setter
 
 
+def _ga_parent(hwnd: int) -> int:
+    """Реальный родитель окна.
+
+    GetParent() возвращает владельца для не-WS_CHILD окон и 0, если стиль
+    WS_CHILD слетел, хотя родитель назначен. GetAncestor(GA_PARENT) честнее.
+    """
+    if sys.platform != "win32" or not hwnd:
+        return 0
+    try:
+        user32 = ctypes.windll.user32
+        user32.GetAncestor.restype = ctypes.c_void_p
+        user32.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        return int(user32.GetAncestor(ctypes.c_void_p(hwnd), 1) or 0)
+    except Exception:
+        return 0
+
+
 def is_tray_child(widget: QWidget) -> bool:
     if sys.platform != "win32":
         return False
     try:
         tray = taskbar_hwnd()
         hwnd = int(widget.winId())
-        return bool(tray and hwnd and ctypes.windll.user32.GetParent(hwnd) == tray)
+        return bool(tray and hwnd and _ga_parent(hwnd) == tray)
     except Exception:
         return False
 
@@ -584,19 +825,21 @@ def embed_overlay_in_tray(widget: QWidget) -> bool:
         user32.SetWindowLongW.argtypes = [
             ctypes.c_void_p, ctypes.c_int, ctypes.c_long]
         user32.SetWindowLongW.restype = ctypes.c_long
+        user32.SetParent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        user32.SetParent.restype = ctypes.c_void_p
+        user32.GetDesktopWindow.restype = ctypes.c_void_p
 
         tray = taskbar_hwnd()
         hwnd = int(widget.winId())
         if not tray or not hwnd:
             return False
 
-        # Убрать owner-связь, если была — иначе SetParent конфликтует.
-        getter, setter = _owner_getter_setter()
-        if getter(hwnd, GWLP_HWNDPARENT):
-            setter(hwnd, GWLP_HWNDPARENT, 0)
-
-        if user32.GetParent(hwnd) != tray:
-            user32.SetParent(hwnd, tray)
+        if _ga_parent(hwnd) != tray:
+            # Отвязать от чужого родителя (но не от рабочего стола).
+            desktop = int(user32.GetDesktopWindow() or 0)
+            if _ga_parent(hwnd) not in (0, desktop):
+                user32.SetParent(ctypes.c_void_p(hwnd), None)
+            user32.SetParent(ctypes.c_void_p(hwnd), ctypes.c_void_p(tray))
 
         style = user32.GetWindowLongW(hwnd, GWL_STYLE)
         new_style = (style | WS_CHILD) & ~WS_POPUP
@@ -609,7 +852,7 @@ def embed_overlay_in_tray(widget: QWidget) -> bool:
         if new_ex != ex:
             user32.SetWindowLongW(hwnd, GWL_EXSTYLE, ctypes.c_long(new_ex).value)
 
-        return user32.GetParent(hwnd) == tray
+        return _ga_parent(hwnd) == tray
     except Exception:
         return False
 
@@ -1192,6 +1435,9 @@ class ClockOverlay(QWidget):
             self._last_text_sig = sig
             self.update()
         self._update_tooltip_visibility()
+        if self.tooltip.isVisible():
+            # «Пуск» и другие topmost-окна поднимаются выше — вернуть подсказку.
+            force_window_topmost(int(self.tooltip.winId()))
 
         # Поднимаем окно: сразу по событию оболочки, всегда пока курсор
         # у панели (там появляются превью), и раз в 0.5 с для страховки.
@@ -1279,8 +1525,9 @@ class ClockOverlay(QWidget):
     def _tooltip_entries(self):
         fmt = self.cfg.get("time_format") or "%H:%M"
         now = self._now()
-        local_name = datetime.now().astimezone().tzname() or "Система"
-        entries = [(f"Система ({local_name})", datetime.now().strftime(fmt))]
+        local_name = datetime.now().astimezone().tzname() or tr("system")
+        entries = [("%s (%s)" % (tr("system"), local_name),
+                    datetime.now().strftime(fmt))]
         tz_name = self.cfg.get("overlay_tz", "Asia/Novosibirsk")
         if now is not None:
             label = tz_name.split("/")[-1].replace("_", " ")
@@ -1293,13 +1540,36 @@ class ClockOverlay(QWidget):
         geo = self._screen_rect()
         size = self.tooltip.size()
         screen = self.screen().availableGeometry()
+        home = taskbar_state().get("home") or (0, 0, 0, 0)
+        dpr = self.devicePixelRatioF() or 1.0
+        bar = (home[0] / dpr, home[1] / dpr, home[2] / dpr, home[3] / dpr)
+        bar_vertical = (bar[2] - bar[0]) < (bar[3] - bar[1])
+
         x = geo.right() + 8
         if x + size.width() > screen.right():
             x = geo.left() - size.width() - 8
         y = max(screen.top(), min(geo.top(), screen.bottom() - size.height()))
-        self.tooltip.move(x, y)
+
+        # Не наезжать на панель задач: сбоку — вынести за её край,
+        # сверху/снизу — за её границу.
+        def overlaps(px, py):
+            return (px < bar[2] and px + size.width() > bar[0]
+                    and py < bar[3] and py + size.height() > bar[1])
+
+        if overlaps(x, y):
+            if bar_vertical:
+                x = int(bar[2]) + 8
+                if x + size.width() > screen.right():
+                    x = int(bar[0]) - size.width() - 8
+            else:
+                y = int(bar[1]) - size.height() - 8
+                if y < screen.top():
+                    y = int(bar[3]) + 8
+
+        self.tooltip.move(int(x), int(y))
         self.tooltip.show()
         self.tooltip.raise_()
+        force_window_topmost(int(self.tooltip.winId()))
 
     def _update_tooltip_visibility(self):
         if not self.isVisible() or self._mode is not None or self._menu_open:
@@ -1499,20 +1769,51 @@ class ClockOverlay(QWidget):
         menu.setWindowFlag(Qt.WindowStaysOnTopHint, True)
         menu.aboutToShow.connect(self._on_menu_show)
         menu.aboutToHide.connect(self._on_menu_hide)
-        act_settings = QAction("Настройки...", menu)
+        act_settings = QAction(tr("menu_settings"), menu)
         act_settings.triggered.connect(self.open_settings)
         menu.addAction(act_settings)
-        act_lock = QAction("Закрепить положение и размер", menu)
+        act_lock = QAction(tr("menu_lock"), menu)
         act_lock.setCheckable(True)
         act_lock.setChecked(bool(self.cfg.get("locked", False)))
         act_lock.toggled.connect(self._set_locked)
         menu.addAction(act_lock)
+        act_fit = QAction(tr("menu_reset"), menu)
+        act_fit.triggered.connect(self.reset_position)
+        menu.addAction(act_fit)
         menu.addSeparator()
-        act_quit = QAction("Выход", menu)
+        act_quit = QAction(tr("menu_quit"), menu)
         act_quit.triggered.connect(QApplication.instance().quit)
         menu.addAction(act_quit)
         self._act_lock = act_lock
         return menu
+
+    def rebuild_menu(self):
+        old = self._menu
+        self._menu = self._build_menu()
+        if old is not None:
+            old.deleteLater()
+
+    def build_tray_menu(self) -> QMenu:
+        if getattr(self, "_tray_menu", None) is None:
+            menu = QMenu(None)
+            menu.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+            menu.aboutToShow.connect(self._on_menu_show)
+            menu.aboutToHide.connect(self._on_menu_hide)
+            menu.aboutToShow.connect(lambda: self._raise_menu(menu))
+            self._tray_menu = menu
+        menu = self._tray_menu
+        menu.clear()
+        menu.addAction(tr("menu_settings"), self.open_settings)
+        menu.addSeparator()
+        menu.addAction(tr("menu_quit"), QApplication.instance().quit)
+        return menu
+
+    def refresh_ui(self):
+        """Пересобрать меню после смены языка."""
+        self.rebuild_menu()
+        if getattr(self, "_tray_menu", None) is not None:
+            self.build_tray_menu()
+        self.update()
 
     def _set_locked(self, value: bool):
         self.cfg["locked"] = bool(value)
@@ -1523,18 +1824,76 @@ class ClockOverlay(QWidget):
         """Вернуть часы к авто-подгонке под часы Windows."""
         self.fit_to_taskbar()
 
+    # -- профили -----------------------------------------------------------
+
+    def profile_action(self, action: str, arg=None):
+        """switch / add / rename / delete / reset / import. Возвращает активное имя."""
+        store = load_store()
+        profiles = store["profiles"]
+        if action == "switch":
+            if arg in profiles and arg != store["active"]:
+                store["active"] = arg
+                save_store()
+                self.cfg = profiles[arg]
+                self.reload_config()
+        elif action == "add":
+            name = unique_profile_name(tr("profile_name_base"))
+            profiles[name] = copy.deepcopy(self.cfg)
+            store["active"] = name
+            save_store()
+            self.cfg = profiles[name]
+            self.reload_config()
+        elif action == "rename":
+            old, new = arg
+            new = (new or "").strip()
+            if new and new != old and new not in profiles:
+                profiles[new] = profiles.pop(old)
+                if store["active"] == old:
+                    store["active"] = new
+                save_store()
+                self.cfg = profiles[store["active"]]
+                self.reload_config()
+        elif action == "delete":
+            if arg in profiles and len(profiles) > 1:
+                profiles.pop(arg)
+                if store["active"] == arg:
+                    store["active"] = next(iter(profiles))
+                save_store()
+                self.cfg = profiles[store["active"]]
+                self.reload_config()
+        elif action == "reset":
+            self.cfg.clear()
+            self.cfg.update(_fresh_cfg())
+            self.fit_to_taskbar()
+        elif action == "import":
+            data = arg if isinstance(arg, dict) else {}
+            inner = data.get("config") if isinstance(data.get("config"), dict) else data
+            name = unique_profile_name(str(data.get("name") or tr("profile_name_base")))
+            profiles[name] = _merge_cfg(inner)
+            store["active"] = name
+            save_store()
+            self.cfg = profiles[name]
+            self.reload_config()
+        return store["active"]
+
     def open_settings(self):
         if self._dlg is not None and self._dlg.isVisible():
             self._dlg.raise_()
             self._dlg.activateWindow()
             return
-        self._dlg = SettingsDialog(self.cfg, self._on_config_changed)
-        self._dlg.exec()
+        while True:
+            dlg = SettingsDialog(self.cfg, self._on_config_changed,
+                                 self.profile_action)
+            self._dlg = dlg
+            dlg.exec()
+            if not getattr(dlg, "reopen_requested", False):
+                break
+            self.refresh_ui()
         self._act_lock.setChecked(bool(self.cfg.get("locked", False)))
         self._grace_until = time.monotonic() + 2.0
 
     def _on_config_changed(self, new_cfg: dict):
-        self.cfg.update(new_cfg)
+        self.cfg = new_cfg
         save_config(self.cfg)
         self.reload_config()
 
@@ -1543,12 +1902,31 @@ class ClockOverlay(QWidget):
 #  Диалог настроек
 # --------------------------------------------------------------------------
 
+def glyph_icon(char: str, size: int = 18, color: str = None) -> QIcon:
+    """Иконка из символа — для одноиконочных кнопок."""
+    if color is None:
+        color = QApplication.palette().color(QPalette.WindowText).name()
+    pix = QPixmap(size, size)
+    pix.fill(Qt.transparent)
+    painter = QPainter(pix)
+    painter.setRenderHint(QPainter.TextAntialiasing, True)
+    font = QFont("Segoe UI Symbol", max(8, size - 4))
+    font.setBold(True)
+    painter.setFont(font)
+    painter.setPen(QColor(color))
+    painter.drawText(pix.rect(), Qt.AlignCenter, char)
+    painter.end()
+    return QIcon(pix)
+
+
 class SettingsDialog(QDialog):
-    def __init__(self, cfg: dict, on_change):
+    def __init__(self, cfg: dict, on_change, on_profile=None):
         super().__init__(None)
         self.cfg = dict(cfg)
         self.cfg["extras"] = [dict(e) for e in cfg.get("extras", [])]
         self.on_change = on_change
+        self.on_profile = on_profile or (lambda action, arg=None: None)
+        self.reopen_requested = False
         self._loading = True
         self._font = QFont(cfg["font_family"], int(cfg["font_size"]))
         self._font.setBold(bool(cfg.get("font_bold", False)))
@@ -1556,10 +1934,11 @@ class SettingsDialog(QDialog):
         self._bg_color = QColor(cfg["bg_color"])
         self._extras = [dict(e) for e in cfg.get("extras", [])]
 
-        self.setWindowTitle("Clock Overlay — настройки")
+        self.setWindowTitle(tr("settings_title"))
         self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
-        self.setMinimumWidth(760)
+        self.setMinimumWidth(780)
         self._build()
+        self._refresh_profiles()
         self._load_values()
         self._loading = False
 
@@ -1567,23 +1946,190 @@ class SettingsDialog(QDialog):
 
     def _build(self):
         outer = QVBoxLayout(self)
-        tabs = QTabWidget()
-        tabs.addTab(self._build_appearance_tab(), "Внешний вид")
-        tabs.addTab(self._build_window_tab(), "Окно")
-        tabs.addTab(self._build_extras_tab(), "Доп. поля")
-        outer.addWidget(tabs)
+        outer.addLayout(self._build_profile_bar())
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self._build_appearance_tab(), tr("tab_appearance"))
+        self.tabs.addTab(self._build_window_tab(), tr("tab_window"))
+        self.tabs.addTab(self._build_extras_tab(), tr("tab_extras"))
+        outer.addWidget(self.tabs)
 
         buttons = QHBoxLayout()
-        reset_btn = QPushButton("Подогнать под часы Windows")
-        reset_btn.setToolTip("Поставить часы ровно над часами Windows: "
-                             "позиция, размер и кегль по умолчанию")
+        reset_btn = QPushButton(tr("fit_btn"))
+        reset_btn.setToolTip(tr("fit_tip"))
         reset_btn.clicked.connect(self._reset_position)
-        close_btn = QPushButton("Готово")
+        close_btn = QPushButton(tr("done"))
+        close_btn.setDefault(True)
         close_btn.clicked.connect(self.accept)
         buttons.addWidget(reset_btn)
         buttons.addStretch(1)
         buttons.addWidget(close_btn)
         outer.addLayout(buttons)
+
+    def _build_profile_bar(self) -> QHBoxLayout:
+        bar = QHBoxLayout()
+        bar.addWidget(QLabel(tr("profiles")))
+
+        self.profile_combo = QComboBox()
+        self.profile_combo.setMinimumWidth(170)
+        self.profile_combo.currentIndexChanged.connect(self._on_profile_combo)
+        bar.addWidget(self.profile_combo)
+
+        def icon_button(char, tip, slot):
+            btn = QPushButton()
+            btn.setIcon(glyph_icon(char))
+            btn.setIconSize(QSize(16, 16))
+            btn.setToolTip(tip)
+            btn.setFixedSize(28, 28)
+            btn.setFocusPolicy(Qt.NoFocus)
+            btn.clicked.connect(slot)
+            return btn
+
+        bar.addWidget(icon_button("+", tr("profile_new"), self._profile_add))
+        bar.addWidget(icon_button("✎", tr("profile_rename"), self._profile_rename))
+        bar.addWidget(icon_button("✕", tr("profile_delete"), self._profile_delete))
+        bar.addWidget(icon_button("↺", tr("profile_reset"), self._profile_reset))
+        bar.addSpacing(10)
+        bar.addWidget(icon_button("↓", tr("profile_import"), self._profile_import))
+        bar.addWidget(icon_button("↑", tr("profile_export"), self._profile_export))
+        bar.addWidget(icon_button("↗", tr("profile_share"), self._profile_share))
+        bar.addStretch(1)
+
+        bar.addWidget(QLabel(tr("language")))
+        self.lang_combo = QComboBox()
+        for code, label in LANGUAGES:
+            self.lang_combo.addItem(label, code)
+        idx = self.lang_combo.findData(current_language())
+        self.lang_combo.setCurrentIndex(max(0, idx))
+        self.lang_combo.currentIndexChanged.connect(self._on_language)
+        bar.addWidget(self.lang_combo)
+        return bar
+
+    # -- профили -----------------------------------------------------------
+
+    def _refresh_profiles(self, select=None):
+        store = load_store()
+        names = list(store["profiles"].keys())
+        active = select or store["active"]
+        was = self._loading
+        self._loading = True
+        self.profile_combo.clear()
+        self.profile_combo.addItems(names)
+        if active in names:
+            self.profile_combo.setCurrentIndex(names.index(active))
+        self._loading = was
+
+    def _reload_from_store(self):
+        self.cfg = dict(load_config())
+        self.cfg["extras"] = [dict(e) for e in self.cfg.get("extras", [])]
+        self._loading = True
+        self._font = QFont(self.cfg["font_family"], int(self.cfg["font_size"]))
+        self._font.setBold(bool(self.cfg.get("font_bold", False)))
+        self._text_color = QColor(self.cfg["font_color"])
+        self._bg_color = QColor(self.cfg["bg_color"])
+        self._extras = [dict(e) for e in self.cfg.get("extras", [])]
+        self._load_values()
+        self._loading = False
+        self._refresh_profiles()
+
+    def _on_profile_combo(self, index):
+        if self._loading or index < 0:
+            return
+        name = self.profile_combo.itemText(index)
+        if name == load_store()["active"]:
+            return
+        self.on_profile("switch", name)
+        self._reload_from_store()
+
+    def _profile_add(self):
+        self.on_profile("add")
+        self._reload_from_store()
+
+    def _profile_rename(self):
+        old = load_store()["active"]
+        new, ok = QInputDialog.getText(self, tr("profile_rename_title"),
+                                       tr("profile_rename_title"), text=old)
+        if not ok:
+            return
+        new = new.strip()
+        if not new or new == old:
+            return
+        self.on_profile("rename", (old, new))
+        self._reload_from_store()
+
+    def _profile_delete(self):
+        store = load_store()
+        if len(store["profiles"]) <= 1:
+            QMessageBox.information(self, tr("profile_delete"),
+                                    tr("profile_delete_last"))
+            return
+        name = store["active"]
+        if QMessageBox.question(
+                self, tr("profile_delete"),
+                tr("profile_delete_confirm", name=name)) != QMessageBox.Yes:
+            return
+        self.on_profile("delete", name)
+        self._reload_from_store()
+
+    def _profile_reset(self):
+        name = load_store()["active"]
+        if QMessageBox.question(
+                self, tr("profile_reset"),
+                tr("profile_reset_confirm", name=name)) != QMessageBox.Yes:
+            return
+        self.on_profile("reset")
+        self._reload_from_store()
+
+    def _profile_payload(self) -> dict:
+        return {"app": APP_NAME, "version": 1,
+                "name": load_store()["active"],
+                "config": json.loads(json.dumps(self.cfg))}
+
+    def _profile_export(self):
+        name = load_store()["active"]
+        path, _selected = QFileDialog.getSaveFileName(
+            self, tr("profile_export_title"), name + ".json", tr("file_filter"))
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(self._profile_payload(), f, indent=2, ensure_ascii=False)
+        except Exception as exc:
+            QMessageBox.warning(self, tr("profile_export_title"), str(exc))
+
+    def _profile_import(self):
+        path, _selected = QFileDialog.getOpenFileName(
+            self, tr("profile_import_title"), "", tr("file_filter"))
+        if not path:
+            return
+        try:
+            with open(path, "r", encoding="utf-8-sig") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                raise ValueError("not an object")
+        except Exception:
+            QMessageBox.warning(self, tr("profile_import_title"),
+                                tr("profile_import_error"))
+            return
+        self.on_profile("import", data)
+        self._reload_from_store()
+
+    def _profile_share(self):
+        text = json.dumps(self._profile_payload(), indent=2, ensure_ascii=False)
+        QApplication.clipboard().setText(text)
+        QMessageBox.information(self, tr("profile_share"),
+                                tr("profile_share_done"))
+
+    def _on_language(self, index):
+        if self._loading or index < 0:
+            return
+        code = self.lang_combo.itemData(index)
+        if code == current_language():
+            return
+        set_language(code)
+        self.reopen_requested = True
+        self.accept()
+
+    # -- вкладки -----------------------------------------------------------
 
     def _build_appearance_tab(self) -> QWidget:
         page = QWidget()
@@ -1593,48 +2139,48 @@ class SettingsDialog(QDialog):
         self.tz_combo.setEditable(True)
         self.tz_combo.addItems(all_zones())
         self.tz_combo.currentTextChanged.connect(self._emit)
-        form.addRow("Часовой пояс:", self.tz_combo)
+        form.addRow(tr("timezone"), self.tz_combo)
 
         self.fmt_edit = QLineEdit()
         self.fmt_edit.setPlaceholderText("%H:%M")
         self.fmt_edit.textChanged.connect(self._emit)
-        form.addRow("Формат времени:", self.fmt_edit)
+        form.addRow(tr("time_format"), self.fmt_edit)
 
         self.font_btn = QPushButton()
         self.font_btn.clicked.connect(self._pick_font)
-        form.addRow("Шрифт:", self.font_btn)
+        form.addRow(tr("font"), self.font_btn)
 
         self.size_spin = ScrubSpinBox()
         self.size_spin.setRange(4, 200)
         self.size_spin.valueChanged.connect(self._on_size_changed)
-        form.addRow("Размер шрифта:", self.size_spin)
+        form.addRow(tr("font_size"), self.size_spin)
 
         self.preview = QLabel("12:34")
         self.preview.setAlignment(Qt.AlignCenter)
         self.preview.setMinimumHeight(56)
-        form.addRow("Предпросмотр:", self.preview)
+        form.addRow(tr("preview"), self.preview)
 
         self.text_color_btn = QPushButton()
         self.text_color_btn.clicked.connect(self._pick_text_color)
-        form.addRow("Цвет текста:", self.text_color_btn)
+        form.addRow(tr("text_color"), self.text_color_btn)
 
-        self.show_bg = QCheckBox("Показывать фон")
+        self.show_bg = QCheckBox(tr("show_bg"))
         self.show_bg.toggled.connect(self._emit)
         form.addRow("", self.show_bg)
 
         self.bg_color_btn = QPushButton()
         self.bg_color_btn.clicked.connect(self._pick_bg_color)
-        form.addRow("Цвет фона:", self.bg_color_btn)
+        form.addRow(tr("bg_color"), self.bg_color_btn)
 
         self.opacity = QSlider(Qt.Horizontal)
         self.opacity.setRange(0, 100)
         self.opacity.valueChanged.connect(self._emit)
-        form.addRow("Прозрачность:", self.opacity)
+        form.addRow(tr("opacity"), self.opacity)
 
         self.tip_font = ScrubSpinBox()
         self.tip_font.setRange(6, 72)
         self.tip_font.valueChanged.connect(self._emit)
-        form.addRow("Шрифт подсказки:", self.tip_font)
+        form.addRow(tr("tooltip_font"), self.tip_font)
 
         return page
 
@@ -1644,8 +2190,8 @@ class SettingsDialog(QDialog):
                                    bool(self.cfg.get("font_bold", True)),
                                    "17:43")
         if not fit:
-            QMessageBox.warning(self, "Не удалось подогнать",
-                                "Не нашёл часы Windows на панели задач.")
+            QMessageBox.warning(self, tr("fit_failed_title"),
+                                tr("fit_failed_text"))
             return
         self.w_spin.setValue(fit["width"])
         self.h_spin.setValue(fit["height"])
@@ -1660,32 +2206,32 @@ class SettingsDialog(QDialog):
         self.w_spin = ScrubSpinBox()
         self.w_spin.setRange(MIN_W, 3000)
         self.w_spin.valueChanged.connect(self._emit)
-        form.addRow("Ширина:", self.w_spin)
+        form.addRow(tr("width"), self.w_spin)
 
         self.h_spin = ScrubSpinBox()
         self.h_spin.setRange(MIN_H, 2000)
         self.h_spin.valueChanged.connect(self._emit)
-        form.addRow("Высота:", self.h_spin)
+        form.addRow(tr("height"), self.h_spin)
 
         self.x_spin = ScrubSpinBox()
         self.x_spin.setRange(-5000, 8000)
         self.x_spin.valueChanged.connect(self._emit)
-        form.addRow("Позиция X:", self.x_spin)
+        form.addRow(tr("pos_x"), self.x_spin)
 
         self.y_spin = ScrubSpinBox()
         self.y_spin.setRange(-5000, 8000)
         self.y_spin.valueChanged.connect(self._emit)
-        form.addRow("Позиция Y:", self.y_spin)
+        form.addRow(tr("pos_y"), self.y_spin)
 
-        self.locked = QCheckBox("Закрепить положение и размер")
+        self.locked = QCheckBox(tr("locked"))
         self.locked.toggled.connect(self._emit)
         form.addRow("", self.locked)
 
-        self.follow = QCheckBox("Следовать за панелью задач (скрытие и анимация)")
+        self.follow = QCheckBox(tr("follow"))
         self.follow.toggled.connect(self._emit)
         form.addRow("", self.follow)
 
-        self.autostart = QCheckBox("Запускать вместе с Windows")
+        self.autostart = QCheckBox(tr("autostart"))
         self.autostart.toggled.connect(self._toggle_autostart)
         form.addRow("", self.autostart)
 
@@ -1695,16 +2241,16 @@ class SettingsDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout(page)
 
-        hint = QLabel(
-            "Доп. поля относительно основного времени: сторона (слева/справа/"
-            "сверху/снизу), вертикальное выравнивание и отдельный шрифт.")
+        hint = QLabel(tr("extras_hint"))
         hint.setWordWrap(True)
         layout.addWidget(hint)
 
         header = QHBoxLayout()
-        for text, width in (("Формат", 70), ("Сторона", 90), ("Выравн.", 90),
-                            ("Шрифт", 110), ("Размер", 60), ("Зазор", 60),
-                            ("Цвет", 60), ("Прозр.", 60), ("", 28)):
+        for text, width in ((tr("col_format"), 70), (tr("col_side"), 90),
+                            (tr("col_align"), 90), (tr("col_font"), 110),
+                            (tr("col_size"), 60), (tr("col_gap"), 60),
+                            (tr("col_color"), 60), (tr("col_alpha"), 60),
+                            ("", 28)):
             lbl = QLabel(text)
             if width:
                 lbl.setFixedWidth(width)
@@ -1721,7 +2267,7 @@ class SettingsDialog(QDialog):
         scroll.setMinimumHeight(280)
         layout.addWidget(scroll, 1)
 
-        add_btn = QPushButton("Добавить поле")
+        add_btn = QPushButton(tr("add_field"))
         add_btn.clicked.connect(self._add_extra)
         layout.addWidget(add_btn)
         layout.addStretch(1)
@@ -1764,7 +2310,7 @@ class SettingsDialog(QDialog):
     def _pick_font(self):
         previous = QFont(self._font)
         dialog = QFontDialog(QFont(self._font), self)
-        dialog.setWindowTitle("Выберите шрифт")
+        dialog.setWindowTitle(tr("choose_font"))
         dialog.setOption(QFontDialog.DontUseNativeDialog, True)
         dialog.currentFontChanged.connect(self._apply_font_to_ui)
         accepted = dialog.exec() == QDialog.Accepted
@@ -1784,7 +2330,7 @@ class SettingsDialog(QDialog):
         self._emit()
 
     def _pick_text_color(self):
-        color = QColorDialog.getColor(self._text_color, self, "Цвет текста")
+        color = QColorDialog.getColor(self._text_color, self, tr("text_color"))
         if isinstance(color, QColor) and color.isValid():
             self._text_color = color
             self._refresh_color_buttons()
@@ -1792,7 +2338,7 @@ class SettingsDialog(QDialog):
             self._emit()
 
     def _pick_bg_color(self):
-        color = QColorDialog.getColor(self._bg_color, self, "Цвет фона")
+        color = QColorDialog.getColor(self._bg_color, self, tr("bg_color"))
         if isinstance(color, QColor) and color.isValid():
             self._bg_color = color
             self._refresh_color_buttons()
@@ -1800,13 +2346,14 @@ class SettingsDialog(QDialog):
             self._emit()
 
     def _refresh_font_button(self):
-        bold = " (жирный)" if self._font.bold() else ""
+        bold = tr("bold_suffix") if self._font.bold() else ""
         self.font_btn.setText(f"{self._font.family()}, {self._font.pointSize()} pt{bold}")
 
     def _refresh_color_buttons(self):
         for button, color, title in (
-                (self.text_color_btn, self._text_color, "Цвет текста"),
-                (self.bg_color_btn, self._bg_color, "Цвет фона")):
+                (self.text_color_btn, self._text_color, tr("text_color")),
+                (self.bg_color_btn, self._bg_color, tr("bg_color"))):
+            title = title.rstrip(":").strip()
             button.setStyleSheet(
                 f"background-color: {color.name()}; color: #000;"
                 "border: 1px solid #555; padding: 3px;")
@@ -1844,8 +2391,8 @@ class SettingsDialog(QDialog):
 
         pos_combo = QComboBox()
         pos_combo.setFixedWidth(90)
-        for key, label in (("left", "Слева"), ("right", "Справа"),
-                           ("top", "Сверху"), ("bottom", "Снизу")):
+        for key, label in (("left", tr("side_left")), ("right", tr("side_right")),
+                           ("top", tr("side_top")), ("bottom", tr("side_bottom"))):
             pos_combo.addItem(label, key)
         pos_idx = pos_combo.findData(extra.get("position", "right"))
         pos_combo.setCurrentIndex(pos_idx if pos_idx >= 0 else 1)
@@ -1855,8 +2402,9 @@ class SettingsDialog(QDialog):
 
         valign_combo = QComboBox()
         valign_combo.setFixedWidth(90)
-        for key, label in (("top", "Сверху"), ("center", "По центру"),
-                           ("bottom", "Снизу")):
+        for key, label in (("top", tr("align_top")),
+                           ("center", tr("align_center")),
+                           ("bottom", tr("align_bottom"))):
             valign_combo.addItem(label, key)
         valign_idx = valign_combo.findData(extra.get("valign", "center"))
         valign_combo.setCurrentIndex(valign_idx if valign_idx >= 0 else 1)
@@ -1908,6 +2456,7 @@ class SettingsDialog(QDialog):
 
         remove = QPushButton("×")
         remove.setFixedWidth(28)
+        remove.setToolTip(tr("remove_field"))
         remove.clicked.connect(lambda _=False, e=extra: self._remove_extra(e))
         layout.addWidget(remove)
 
@@ -1922,20 +2471,20 @@ class SettingsDialog(QDialog):
 
     def _refresh_extra_font_button(self, button, extra: dict):
         font = self._extra_font(extra)
-        bold = " ж." if font.bold() else ""
+        bold = tr("bold_short") if font.bold() else ""
         family = font.family()
         if len(family) > 10:
             family = family[:9] + "…"
         button.setText(f"{family}{bold}")
         button.setToolTip(f"{font.family()}, {font.pointSize()} pt"
-                          + (" (жирный)" if font.bold() else ""))
+                          + (tr("bold_suffix") if font.bold() else ""))
 
     def _paint_extra_color(self, button, color: QColor):
         button.setStyleSheet(
             f"background-color: {color.name()}; border: 1px solid #555;")
 
     def _pick_extra_color(self, extra: dict, color: QColor, button):
-        chosen = QColorDialog.getColor(color, self, "Цвет поля")
+        chosen = QColorDialog.getColor(color, self, tr("field_color_title"))
         if isinstance(chosen, QColor) and chosen.isValid():
             extra["color"] = chosen.name()
             self._paint_extra_color(button, chosen)
@@ -1948,7 +2497,7 @@ class SettingsDialog(QDialog):
             "size": int(extra.get("size", 12)),
         }
         dialog = QFontDialog(self._extra_font(extra), self)
-        dialog.setWindowTitle("Шрифт доп. поля")
+        dialog.setWindowTitle(tr("field_font_title"))
         dialog.setOption(QFontDialog.DontUseNativeDialog, True)
 
         def apply_preview(font):
@@ -2097,15 +2646,7 @@ def main():
 
     tray = QSystemTrayIcon(icon, app)
     tray.setToolTip(APP_NAME)
-    tray_menu = QMenu(None)
-    tray_menu.setWindowFlag(Qt.WindowStaysOnTopHint, True)
-    tray_menu.aboutToShow.connect(overlay._on_menu_show)
-    tray_menu.aboutToHide.connect(overlay._on_menu_hide)
-    tray_menu.aboutToShow.connect(lambda: overlay._raise_menu(tray_menu))
-    tray_menu.addAction("Настройки...", overlay.open_settings)
-    tray_menu.addSeparator()
-    tray_menu.addAction("Выход", app.quit)
-    tray.setContextMenu(tray_menu)
+    tray.setContextMenu(overlay.build_tray_menu())
     tray.activated.connect(
         lambda reason: overlay.open_settings()
         if reason == QSystemTrayIcon.Trigger else None)

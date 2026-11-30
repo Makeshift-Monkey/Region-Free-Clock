@@ -1,70 +1,102 @@
-# Region-Free Clock
+<p align="center">
+  <img src="docs/hero.png" alt="Region-Free Clock" width="820">
+</p>
 
-[![Release](https://img.shields.io/github/v/release/Makeshift-Monkey/Region-Free-Clock?include_prereleases&sort=semver)](https://github.com/Makeshift-Monkey/Region-Free-Clock/releases)
-[![Downloads](https://img.shields.io/github/downloads/Makeshift-Monkey/Region-Free-Clock/total)](https://github.com/Makeshift-Monkey/Region-Free-Clock/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010-0078D6)](#requirements)
-[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+<h1 align="center">Region-Free Clock</h1>
 
-**Show the time of any time zone in your Windows taskbar — without changing the
-system clock.**
+<p align="center">
+  <b>Show the time of any time zone right in your Windows taskbar —<br>without changing the system clock.</b>
+</p>
 
-The overlay sits exactly on top of the built-in taskbar clock, follows the
-taskbar when it auto-hides, and stays above thumbnails and flyouts.
+<p align="center">
+  <b>English</b> · <a href="README.ru.md">Русский</a>
+</p>
 
-![Region-Free Clock in the Windows 10 taskbar](docs/screenshot-taskbar.png)
+<p align="center">
+  <a href="https://github.com/Makeshift-Monkey/Region-Free-Clock/releases/latest"><img src="https://img.shields.io/github/v/release/Makeshift-Monkey/Region-Free-Clock?sort=semver&label=release" alt="Release"></a>
+  <a href="https://github.com/Makeshift-Monkey/Region-Free-Clock/releases"><img src="https://img.shields.io/github/downloads/Makeshift-Monkey/Region-Free-Clock/total" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010-0078D6" alt="Windows 10">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Makeshift-Monkey/Region-Free-Clock/releases/latest"><b>⬇ Download for Windows</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Makeshift-Monkey/Region-Free-Clock/releases">Portable ZIP</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Makeshift-Monkey/Region-Free-Clock/issues">Report a bug</a>
+</p>
+
+---
 
 ## Why
 
-Windows ties the taskbar clock to the system time zone. If you work across time
-zones — or just want a second city's time always visible — the usual advice is
-"change your time zone", which breaks every timestamp on the machine.
+Windows ties the taskbar clock to the system time zone. Need Novosibirsk time while
+your machine lives in Zurich? The usual advice is "change your time zone" — which
+breaks every timestamp, calendar entry and log on the machine.
 
-Region-Free Clock draws its own clock over the taskbar clock. Windows keeps its
-time zone; you see the time you actually need.
+**Region-Free Clock draws its own clock over the taskbar clock.** Windows keeps its
+time zone; you see the time you actually need. Like a region-free DVD player, but
+for time.
 
-## Features
+## What you get
 
-- **Any time zone** from the IANA database (400+), with a searchable list.
-- **Any format** via `strftime`: `%H:%M`, `%H:%M:%S`, `%d.%m`, `%a`, plain text…
-- **Extra fields** next to the main time (seconds, weekday, date, a label), each
-  with its own size, color, opacity, side (left/right/top/bottom), vertical
-  alignment and font.
-- **Font dialog with live preview** on the real clock; Cancel restores the
-  previous font.
-- **Background** color and opacity, or fully transparent.
-- **Follows the taskbar**: hides and slides with an auto-hidden taskbar, works
-  with the taskbar docked to any edge.
-- **First-run auto-fit**: measures the Windows clock and places the overlay
-  exactly over it, choosing a size and font that covers the clock without
-  covering the language indicator. Re-run any time from
-  *Окно → Подогнать под часы Windows*.
-- **Autostart with Windows** (per-user `Run` key, no console window).
-- **~0 % CPU when idle** — it only redraws when the displayed text changes.
-
-| Settings | Hover tooltip |
-| --- | --- |
-| ![Settings](docs/screenshot-settings.png) | ![Tooltip](docs/screenshot-tooltip.png) |
+<table>
+  <tr>
+    <td width="46%"><img src="docs/en/custom.png" alt="Custom colors and fonts" width="420"></td>
+    <td>
+      <h3>🎨 Fully customizable</h3>
+      Any background color, size, opacity and font — including a <b>separate font
+      for every extra field</b>. Live preview while you pick a font.
+    </td>
+  </tr>
+  <tr>
+    <td><img src="docs/en/modular.png" alt="Extra fields" width="380"></td>
+    <td>
+      <h3>🧩 Modular</h3>
+      Add any fields around the time: weekday above, date, seconds, UTC offset or
+      your own text below. Each with its own size, color, alignment and side.
+    </td>
+  </tr>
+  <tr>
+    <td><img src="docs/en/profiles.png" alt="Profiles" width="420"></td>
+    <td>
+      <h3>💾 Profiles</h3>
+      Keep several setups — <i>Work</i>, <i>Travel</i>, <i>Gaming</i> — and switch in
+      one click. <b>Load, save and share</b> a profile as a JSON file.
+    </td>
+  </tr>
+  <tr>
+    <td><img src="docs/en/zones.png" alt="Time zones" width="420"></td>
+    <td>
+      <h3>🌍 Region-independent</h3>
+      <b>400+ IANA time zones</b>, searchable. Your Windows region and time zone
+      stay untouched — the clock simply shows another city's time.
+    </td>
+  </tr>
+  <tr>
+    <td><img src="docs/en/bar.png" alt="Taskbar" width="420"></td>
+    <td>
+      <h3>⚡ Optimized</h3>
+      <b>~0 % CPU when idle</b>, even on weak machines. It follows an auto-hidden
+      taskbar, slides with it, and never redraws unless the text changes.
+    </td>
+  </tr>
+</table>
 
 ## Install
 
 1. Download **`Region-Free-Clock-Setup-x.y.z.exe`** from
    [Releases](https://github.com/Makeshift-Monkey/Region-Free-Clock/releases).
-2. Run it. The installer is per-user (no admin rights), installs into
-   `%LOCALAPPDATA%\Programs\Region-Free Clock`, adds Start Menu shortcuts and
-   an optional "Start with Windows" entry.
-3. The clock appears over the taskbar clock on first launch.
+2. Run it — per-user, **no admin rights**, installs into
+   `%LOCALAPPDATA%\Programs\Region-Free Clock`.
+3. The clock appears exactly over the Windows clock on first launch.
 
-**Portable:** download `Region-Free-Clock-portable-x.y.z.zip`, unpack anywhere
-and run `Region-Free-Clock.exe`.
+**Portable:** download `Region-Free-Clock-portable-x.y.z.zip`, unpack anywhere and
+run `Region-Free-Clock.exe`.
 
-Settings live in `%APPDATA%\RegionFreeClock\config.json`. On first launch the
-app also migrates the old `%USERPROFILE%\.tray_clock_overlay.json` if present.
-
-### Requirements
-
-- Windows 10 x64 (tested).
-- Windows 11 is **not supported yet** — the Win11 taskbar is a different
-  implementation. See [issue #1](https://github.com/Makeshift-Monkey/Region-Free-Clock/issues/1).
+**Requirements:** Windows 10 x64. Windows 11 is not supported yet —
+see [issue #1](https://github.com/Makeshift-Monkey/Region-Free-Clock/issues/1).
 
 ## Usage
 
@@ -73,39 +105,42 @@ app also migrates the old `%USERPROFILE%\.tray_clock_overlay.json` if present.
 | Drag with the left button | Move the clock (when not locked) |
 | Drag an edge or corner | Resize (when not locked) |
 | Double-click | Open settings |
-| Right-click | Menu: settings, lock position, autostart, exit |
+| Right-click | Menu: settings, lock, fit to Windows clock, exit |
 | Hover | Tooltip with system time and the selected time zone |
 
-In the settings:
+Settings has three tabs:
 
-- **Внешний вид** — time zone, `strftime` format, font, size, bold, colors,
-  background opacity, tooltip font.
-- **Окно** — width, height, X/Y, lock, follow the taskbar, autostart, and
-  **Подогнать под часы Windows** (auto-fit).
-- **Доп. поля** — extra fields with per-field format, side, alignment, font,
-  size, color and opacity.
+- **Appearance** — time zone, `strftime` format, font, size, colors, background
+  opacity, tooltip font.
+- **Window** — size, position, lock, follow the taskbar, autostart, and
+  **Fit to Windows clock**.
+- **Extra fields** — per-field format, side, alignment, font, size, color, opacity.
+
+The profile bar above the tabs lets you add (`+`), rename (`✎`), delete (`✕`),
+reset (`↺`), load (`↓`), save (`↑`) and share (`↗`) profiles. Every profile stores
+**all** settings, including position and extra fields.
 
 ## How it works
 
-- The window is a borderless, per-pixel-transparent `Qt.Tool` window that is
-  reparented into the taskbar (`SetParent(Shell_TrayWnd)`), so it moves with the
-  taskbar and is drawn above the tray.
-- `SHAppBarMessage(ABM_GETTASKBARPOS)` + `GetWindowRect` give the taskbar's
-  resting and current rectangles, which are used to follow the auto-hide
-  animation and to hide the overlay when the taskbar is hidden.
-- A `SetWinEventHook` on shell events (filtered to `explorer.exe`) re-raises the
-  overlay when thumbnails or flyouts appear.
-- The auto-fit finds the `TrayClockWClass` window, measures it, and applies the
-  reference offsets recorded from a real machine, scaled to the current DPI,
-  taskbar edge and font metrics.
+- A borderless, per-pixel-transparent window is reparented into the taskbar
+  (`SetParent(Shell_TrayWnd)`), so it moves with the taskbar and draws above the tray.
+- `SHAppBarMessage` and `GetWindowRect` give the taskbar's resting and current
+  rectangles — used to follow the auto-hide animation and hide with the taskbar.
+- A `SetWinEventHook` filtered to `explorer.exe` re-raises the overlay when
+  thumbnails or flyouts appear.
+- **Fit to Windows clock** measures `TrayClockWClass`, applies reference offsets
+  recorded from a real machine and scales them to your DPI, taskbar edge and font
+  metrics — the overlay covers the clock but not the language indicator.
 
-No system settings are modified. Nothing is injected into Explorer.
+No system settings are modified and nothing is injected into Explorer.
 
 ## Build from source
 
 ```powershell
 python -m pip install PySide6 tzdata pyinstaller pillow
 python tools\make_icon.py
+python tools\make_hero.py
+python tools\make_screenshot.py
 python -m PyInstaller --noconfirm --clean region-free-clock.spec
 ```
 
@@ -115,29 +150,27 @@ Installer (requires [Inno Setup 6/7](https://jrsoftware.org/isinfo.php)):
 ISCC.exe installer\region-free-clock.iss
 ```
 
-Output: `installer\output\Region-Free-Clock-Setup-1.0.0.exe`.
-
-Run from source without building:
+Run without building:
 
 ```powershell
 python clock_overlay.py
 ```
 
+Settings live in `%APPDATA%\RegionFreeClock\config.json` (profiles + language).
+
 ## Known limitations
 
 - Windows 11 is not supported yet (different taskbar implementation).
 - Only the primary taskbar is handled; secondary-monitor taskbars are not.
-- The UI is currently in Russian. English localization is tracked in
-  [issue #2](https://github.com/Makeshift-Monkey/Region-Free-Clock/issues/2).
-- The installer is not code-signed, so Windows SmartScreen may warn on first
-  run ("More info" → "Run anyway").
+- The installer is not code-signed, so SmartScreen may warn on first run
+  (*More info → Run anyway*).
 
 ## Contributing
 
-Bug reports and feature requests are welcome — please open an
-[issue](https://github.com/Makeshift-Monkey/Region-Free-Clock/issues).
-For code changes: fork, make a branch, and open a pull request. Tested on
-Windows 10; please mention your Windows build and taskbar position in reports.
+Bug reports and feature requests are welcome — open an
+[issue](https://github.com/Makeshift-Monkey/Region-Free-Clock/issues). For code
+changes: fork, branch, pull request. Please mention your Windows build and
+taskbar position (left/right/top/bottom) in reports.
 
 ## License
 

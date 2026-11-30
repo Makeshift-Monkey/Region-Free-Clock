@@ -3,6 +3,29 @@
 All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.0] — 2026-11-30
+
+### Added
+
+- **Profiles.** Several complete setups (position, size, fonts, colors, extra
+  fields, everything), switchable from the settings dialog: add (`+`), rename
+  (`✎`), delete (`✕`), reset (`↺`), load (`↓`), save (`↑`) and share (`↗`).
+  A profile can be exported to a JSON file and imported on another machine.
+- **English UI** with a language switcher in settings. The first launch picks
+  the language from the system locale.
+- Bilingual README (English / Russian) with per-language screenshots and a
+  marketing-style feature overview.
+
+### Fixed
+
+- The clock tooltip was drawn behind the Start menu and other topmost windows
+  when the taskbar was opened with the Win key. It is now re-raised while
+  visible and positioned outside the taskbar.
+- The overlay could end up as a child of the desktop after re-embedding, making
+  it invisible on some startups (`GetParent` returns 0 when the `WS_CHILD` bit
+  is missing, so the "am I inside the taskbar?" check lied and the window was
+  reparented to the desktop in a loop). Now uses `GetAncestor(GA_PARENT)`.
+
 ## [1.0.0] — 2026-11-30
 
 First public release.

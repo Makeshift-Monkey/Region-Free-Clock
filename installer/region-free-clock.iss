@@ -1,9 +1,9 @@
-; Region-Free Clock — установщик (Inno Setup 6/7)
-; Сборка:  ISCC.exe installer\region-free-clock.iss
-; Требует заранее собранный dist\Region-Free-Clock\ (см. region-free-clock.spec)
+﻿; Region-Free Clock â€” ÑƒÑÑ‚Ð°Ð½Ð¾Ð²Ñ‰Ð¸Ðº (Inno Setup 6/7)
+; Ð¡Ð±Ð¾Ñ€ÐºÐ°:  ISCC.exe installer\region-free-clock.iss
+; Ð¢Ñ€ÐµÐ±ÑƒÐµÑ‚ Ð·Ð°Ñ€Ð°Ð½ÐµÐµ ÑÐ¾Ð±Ñ€Ð°Ð½Ð½Ñ‹Ð¹ dist\Region-Free-Clock\ (ÑÐ¼. region-free-clock.spec)
 
 #define AppName "Region-Free Clock"
-#define AppVersion "1.0.0"
+#define AppVersion "1.1.0"
 #define AppExe "Region-Free-Clock.exe"
 #define AppPublisher "Makeshift Monkey"
 #define AppUrl "https://github.com/Makeshift-Monkey/Region-Free-Clock"
@@ -43,9 +43,9 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 english.autostart=Start Region-Free Clock with Windows
 english.autostartgroup=Startup:
 english.removeprefs=Also delete the application settings?
-russian.autostart=Запускать Region-Free Clock вместе с Windows
-russian.autostartgroup=Автозапуск:
-russian.removeprefs=Удалить также настройки приложения?
+russian.autostart=Ð—Ð°Ð¿ÑƒÑÐºÐ°Ñ‚ÑŒ Region-Free Clock Ð²Ð¼ÐµÑÑ‚Ðµ Ñ Windows
+russian.autostartgroup=ÐÐ²Ñ‚Ð¾Ð·Ð°Ð¿ÑƒÑÐº:
+russian.removeprefs=Ð£Ð´Ð°Ð»Ð¸Ñ‚ÑŒ Ñ‚Ð°ÐºÐ¶Ðµ Ð½Ð°ÑÑ‚Ñ€Ð¾Ð¹ÐºÐ¸ Ð¿Ñ€Ð¸Ð»Ð¾Ð¶ÐµÐ½Ð¸Ñ?
 
 [Tasks]
 Name: "autostart"; Description: "{cm:autostart}"; GroupDescription: "{cm:autostartgroup}"
@@ -96,10 +96,11 @@ begin
     StopRunningApp();
   if CurUninstallStep = usPostUninstall then
   begin
-    { В тихом режиме ничего не спрашиваем и настройки не трогаем. }
+    { Ð’ Ñ‚Ð¸Ñ…Ð¾Ð¼ Ñ€ÐµÐ¶Ð¸Ð¼Ðµ Ð½Ð¸Ñ‡ÐµÐ³Ð¾ Ð½Ðµ ÑÐ¿Ñ€Ð°ÑˆÐ¸Ð²Ð°ÐµÐ¼ Ð¸ Ð½Ð°ÑÑ‚Ñ€Ð¾Ð¹ÐºÐ¸ Ð½Ðµ Ñ‚Ñ€Ð¾Ð³Ð°ÐµÐ¼. }
     if (not UninstallSilent)
        and (MsgBox(ExpandConstant('{cm:removeprefs}'), mbConfirmation,
                    MB_YESNO or MB_DEFBUTTON2) = IDYES) then
       DelTree(ExpandConstant('{userappdata}\RegionFreeClock'), True, True, True);
   end;
 end;
+
