@@ -144,7 +144,8 @@ ISCC.exe installer\region-free-clock.iss
 python clock_overlay.py
 ```
 
-Настройки — в `%APPDATA%\RegionFreeClock\config.json` (профили + язык).
+Настройки — в `%APPDATA%\RF-Clock\config.json` (профили + язык); старые
+установки переносятся автоматически при первом запуске.
 
 ## Известные ограничения
 

@@ -143,7 +143,8 @@ Run without building:
 python clock_overlay.py
 ```
 
-Settings live in `%APPDATA%\RegionFreeClock\config.json` (profiles + language).
+Settings live in `%APPDATA%\RF-Clock\config.json` (profiles + language); older
+installs are migrated automatically on first launch.
 
 ## Known limitations
 

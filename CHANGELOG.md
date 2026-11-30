@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- Internal application id is now `RF-Clock`: settings live in
+  `%APPDATA%\RF-Clock\config.json` and the autostart value is `RF-Clock`.
+  Existing installs migrate on first launch — the old
+  `%APPDATA%\RegionFreeClock\config.json` is copied and the legacy
+  `HKCU\...\Run` value is read and replaced — so profiles and settings are
+  preserved.
+
 ## [1.1.2] — 2026-11-30
 
 ### Added

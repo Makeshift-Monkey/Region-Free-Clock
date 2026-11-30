@@ -64,7 +64,9 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; \
-    ValueType: string; ValueName: "RegionFreeClock"; \
+    ValueType: none; ValueName: "RegionFreeClock"; Flags: deletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; \
+    ValueType: string; ValueName: "RF-Clock"; \
     ValueData: """{app}\{#AppExe}"""; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
@@ -100,7 +102,10 @@ begin
     if (not UninstallSilent)
        and (MsgBox(ExpandConstant('{cm:removeprefs}'), mbConfirmation,
                    MB_YESNO or MB_DEFBUTTON2) = IDYES) then
+    begin
+      DelTree(ExpandConstant('{userappdata}\RF-Clock'), True, True, True);
       DelTree(ExpandConstant('{userappdata}\RegionFreeClock'), True, True, True);
+    end;
   end;
 end;
 

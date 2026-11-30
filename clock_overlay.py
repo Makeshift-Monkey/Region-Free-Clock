@@ -39,7 +39,8 @@ from zoneinfo import ZoneInfo, available_timezones
 # --------------------------------------------------------------------------
 
 APP_NAME = "Region-Free Clock"
-APP_ID = "RegionFreeClock"
+APP_ID = "RF-Clock"
+LEGACY_APP_IDS = ("RegionFreeClock",)
 APP_VERSION = "1.1.2"
 
 
@@ -352,20 +353,27 @@ def config_path() -> str:
 
 
 def _migrate_legacy_config() -> None:
-    """Перенос настроек из старой версии (~/.tray_clock_overlay.json)."""
+    """Перенос настроек из старой версии (~/.tray_clock_overlay.json
+    или %APPDATA%\\RegionFreeClock)."""
     if os.environ.get("CLOCK_OVERLAY_CONFIG"):
         return
     target = config_path()
     if os.path.exists(target):
         return
-    legacy = legacy_config_path()
-    if not os.path.exists(legacy):
+    base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    candidates = [os.path.join(base, app_id, "config.json")
+                  for app_id in LEGACY_APP_IDS]
+    # Самый старый формат — в самом конце.
+    candidates.append(legacy_config_path())
+    for legacy in candidates:
+        if not os.path.exists(legacy):
+            continue
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copyfile(legacy, target)
+        except Exception:
+            pass
         return
-    try:
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        shutil.copyfile(legacy, target)
-    except Exception:
-        pass
 
 
 def config_exists() -> bool:
@@ -529,6 +537,7 @@ def pythonw_exe() -> str:
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_VALUE = APP_ID
+RUN_VALUES = (APP_ID,) + LEGACY_APP_IDS
 
 
 def is_frozen() -> bool:
@@ -543,12 +552,34 @@ def launch_command() -> str:
 
 
 def _autostart_value():
+    """Значение автозапуска (в том числе из старого имени RF-часов)."""
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
-            return winreg.QueryValueEx(key, RUN_VALUE)[0]
+            for name in RUN_VALUES:
+                try:
+                    value = winreg.QueryValueEx(key, name)[0]
+                except FileNotFoundError:
+                    continue
+                if value:
+                    return value
     except Exception:
-        return None
+        pass
+    return None
+
+
+def _delete_run_values() -> None:
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0,
+                            winreg.KEY_SET_VALUE) as key:
+            for name in RUN_VALUES:
+                try:
+                    winreg.DeleteValue(key, name)
+                except FileNotFoundError:
+                    pass
+    except FileNotFoundError:
+        pass
 
 
 def autostart_enabled() -> bool:
@@ -560,6 +591,8 @@ def set_autostart(enabled: bool) -> bool:
     try:
         import winreg
         if enabled:
+            # Убрать старые имена, чтобы не было двойного запуска.
+            _delete_run_values()
             with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
                 winreg.SetValueEx(key, RUN_VALUE, 0, winreg.REG_SZ,
                                   launch_command())
@@ -568,12 +601,7 @@ def set_autostart(enabled: bool) -> bool:
                 if os.path.exists(path):
                     os.remove(path)
         else:
-            try:
-                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0,
-                                    winreg.KEY_SET_VALUE) as key:
-                    winreg.DeleteValue(key, RUN_VALUE)
-            except FileNotFoundError:
-                pass
+            _delete_run_values()
             for path in (autostart_vbs(), autostart_lnk()):
                 if os.path.exists(path):
                     os.remove(path)
