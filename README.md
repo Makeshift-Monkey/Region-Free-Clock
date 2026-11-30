@@ -156,8 +156,13 @@ Settings live in `%APPDATA%\RegionFreeClock\config.json` (profiles + language).
 
 Bug reports and feature requests are welcome — open an
 [issue](https://github.com/Makeshift-Monkey/Region-Free-Clock/issues). For code
-changes: fork, branch, pull request. Please mention your Windows build and
-taskbar position (left/right/top/bottom) in reports.
+changes: fork, branch, pull request. Every PR is reviewed before merging.
+
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** — bug reports, PR flow, code style,
+  adding a language.
+- **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — how the overlay, auto-fit,
+  auto-size and profiles work.
+- **[AGENTS.md](AGENTS.md)** — build/release runbook and known traps.
 
 ## License
 

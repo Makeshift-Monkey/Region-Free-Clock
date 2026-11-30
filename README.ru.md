@@ -156,8 +156,13 @@ python clock_overlay.py
 ## Участие
 
 Баги и пожелания — в [issues](https://github.com/Makeshift-Monkey/Region-Free-Clock/issues).
-Для правок кода: fork, ветка, pull request. В отчётах указывайте сборку Windows и
-положение панели (слева/справа/сверху/снизу).
+Для правок кода: fork, ветка, pull request. Каждый PR проходит ревью до мержа.
+
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** — отчёты о багах, процесс PR, стиль кода,
+  как добавить язык.
+- **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — как устроены оверлей, авто-подгонка,
+  авторазмер и профили.
+- **[AGENTS.md](AGENTS.md)** — сборка/релиз и известные грабли.
 
 ## Лицензия
 
