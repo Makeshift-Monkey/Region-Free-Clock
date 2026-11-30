@@ -79,6 +79,9 @@ STRINGS = {
     "pos_x": ("Позиция X:", "Position X:"),
     "pos_y": ("Позиция Y:", "Position Y:"),
     "locked": ("Закрепить положение и размер", "Lock position and size"),
+    "auto_size": ("Авторазмер по содержимому", "Auto-size to content"),
+    "auto_size_tip": ("Окно подстраивается под самый длинный текст всех полей",
+                      "The window fits the longest possible text of all fields"),
     "follow": ("Следовать за панелью задач (скрытие и анимация)",
                "Follow the taskbar (auto-hide and slide)"),
     "autostart": ("Запускать вместе с Windows", "Start with Windows"),
@@ -206,6 +209,15 @@ _WEEKDAYS_ABBR = {
     "ru": ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"),
 }
 
+# Самые широкие варианты для числовых директив (по ним считается размер).
+_MAX_FIXED = {
+    "H": "00", "I": "00", "M": "00", "S": "00", "d": "00", "m": "00",
+    "y": "00", "U": "00", "W": "00", "e": " 0", "V": "00", "G": "0000",
+    "j": "000", "Y": "0000", "f": "000000", "z": "+0000", "w": "0",
+    "u": "0", "C": "00", "g": "00", "p": "AM",
+    "c": "00.00.0000 00:00:00", "x": "00.00.0000", "X": "00:00:00",
+}
+
 
 def localized_strftime(dt, fmt: str) -> str:
     """strftime, у которого %A/%a/%B/%b берутся из языка программы."""
@@ -260,6 +272,41 @@ def localized_strftime(dt, fmt: str) -> str:
     return "".join(result)
 
 
+def max_format_text(fmt: str) -> str:
+    """Максимально возможный текст для strftime-формата.
+
+    По нему считается размер окна, поэтому «Понедельник» не вылезает за фон,
+    а «Среда» его не сжимает.
+    """
+    if not fmt:
+        return ""
+    lang = current_language()
+    names = {
+        "A": max(_WEEKDAYS_FULL[lang], key=len),
+        "a": max(_WEEKDAYS_ABBR[lang], key=len),
+        "B": max(_MONTHS_FULL[lang], key=len),
+        "b": max(_MONTHS_ABBR[lang], key=len),
+        "Z": "UTC",
+    }
+    out = []
+    i = 0
+    while i < len(fmt):
+        ch = fmt[i]
+        if ch == "%" and i + 1 < len(fmt):
+            code = fmt[i + 1]
+            if code == "%":
+                out.append("%")
+            elif code in names:
+                out.append(names[code])
+            else:
+                out.append(_MAX_FIXED.get(code, ""))
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 DEFAULTS = {
     "pos_x": 40,
     "pos_y": 40,
@@ -275,6 +322,7 @@ DEFAULTS = {
     "overlay_tz": "Asia/Novosibirsk",
     "time_format": "%H:%M",
     "follow_taskbar": True,
+    "auto_size": True,
     "tooltip_font_size": 13,
     "locked": False,
     "extras": [],             # [{"format": "%S", "size": 12, "color": "#FFFFFF",
@@ -1251,6 +1299,7 @@ class ClockOverlay(QWidget):
         self.setCursor(Qt.SizeAllCursor)
 
         self.tooltip = TimeTooltip()
+        self.fit_content_size(save=False)
         self._apply_geometry()
 
         self._tick_timer = QTimer(self)
@@ -1310,6 +1359,7 @@ class ClockOverlay(QWidget):
         return True
 
     def reload_config(self):
+        self.fit_content_size()
         self._apply_geometry()
         self._update_cursor(QCursor.pos())
         self.update()
@@ -1449,6 +1499,96 @@ class ClockOverlay(QWidget):
         painter.drawText(QRectF(x, y, width + 2, height),
                          Qt.AlignLeft | Qt.AlignVCenter, text)
 
+    def _layout_box(self, segments):
+        """Габариты содержимого относительно левого верхнего угла времени."""
+        main = segments[0]
+        mw, mh = self._measure(main["text"], main["font"])
+        groups = {"left": [], "right": [], "top": [], "bottom": []}
+        for seg in segments[1:]:
+            side = seg["position"] if seg["position"] in groups else "right"
+            width, height = self._measure(seg["text"], seg["font"])
+            groups[side].append((seg, width, height))
+
+        min_x, min_y, max_x, max_y = 0.0, 0.0, mw, mh
+
+        x = 0.0
+        for seg, width, height in groups["left"]:
+            x -= seg["gap"] + width
+            y = self._valign_y(seg["valign"], 0.0, mh, height)
+            min_x = min(min_x, x)
+            min_y = min(min_y, y)
+            max_y = max(max_y, y + height)
+        x = mw
+        for seg, width, height in groups["right"]:
+            x += seg["gap"]
+            y = self._valign_y(seg["valign"], 0.0, mh, height)
+            max_x = max(max_x, x + width)
+            min_y = min(min_y, y)
+            max_y = max(max_y, y + height)
+            x += width
+        y = 0.0
+        for seg, width, height in groups["top"]:
+            y -= seg["gap"] + height
+            x = (mw - width) / 2.0
+            min_x = min(min_x, x)
+            max_x = max(max_x, x + width)
+            min_y = min(min_y, y)
+        y = mh
+        for seg, width, height in groups["bottom"]:
+            y += seg["gap"]
+            x = (mw - width) / 2.0
+            min_x = min(min_x, x)
+            max_x = max(max_x, x + width)
+            max_y = max(max_y, y + height)
+            y += height
+
+        return min_x, min_y, max_x, max_y, groups
+
+    def _max_segments(self):
+        """Сегменты с максимально возможным текстом — для авто-размера."""
+        family = self.cfg["font_family"]
+        main_font = QFont(family, int(self.cfg["font_size"]))
+        main_font.setBold(bool(self.cfg.get("font_bold", False)))
+        segments = [{
+            "text": max_format_text(self.cfg.get("time_format") or "%H:%M"),
+            "font": main_font,
+            "color": QColor(self.cfg["font_color"]),
+            "gap": 0,
+            "position": "main",
+            "valign": "center",
+        }]
+        for extra in self.cfg.get("extras", []):
+            font = QFont(extra.get("font_family") or family,
+                         int(extra.get("size", 12)))
+            font.setBold(bool(extra.get("bold", False)))
+            segments.append({
+                "text": max_format_text(extra.get("format") or "%S"),
+                "font": font,
+                "color": QColor(extra.get("color", "#FFFFFF")),
+                "gap": int(extra.get("gap", 6)),
+                "position": extra.get("position", "right"),
+                "valign": extra.get("valign", "center"),
+            })
+        return segments
+
+    def fit_content_size(self, save: bool = True) -> bool:
+        """Подогнать окно под содержимое (с запасом на самый длинный текст)."""
+        if not self.cfg.get("auto_size", True):
+            return False
+        min_x, min_y, max_x, max_y, _ = self._layout_box(self._max_segments())
+        width = max(MIN_W, int(round(max_x - min_x)) + 4)
+        # По высоте строка содержит запас на выносные элементы — срезаем его,
+        # иначе фон заметно выше самого текста.
+        height = max(MIN_H, int(round(max_y - min_y)) - 4)
+        if (width, height) == (int(self.cfg.get("width", 0)),
+                               int(self.cfg.get("height", 0))):
+            return False
+        self.cfg["width"] = width
+        self.cfg["height"] = height
+        if save:
+            save_config(self.cfg)
+        return True
+
     def paintEvent(self, _event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
@@ -1469,52 +1609,43 @@ class ClockOverlay(QWidget):
         segments = self._segments(now)
         main = segments[0]
         main_w, main_h = self._measure(main["text"], main["font"])
+        min_x, min_y, max_x, max_y, groups = self._layout_box(segments)
 
-        groups = {"left": [], "right": [], "top": [], "bottom": []}
-        for seg in segments[1:]:
-            side = seg["position"] if seg["position"] in groups else "right"
-            width, height = self._measure(seg["text"], seg["font"])
-            groups[side].append((seg, width, height))
-
-        left_w = sum(w + s["gap"] for s, w, h in groups["left"])
-        right_w = sum(w + s["gap"] for s, w, h in groups["right"])
-        top_h = sum(h + s["gap"] for s, w, h in groups["top"])
-        bottom_h = sum(h + s["gap"] for s, w, h in groups["bottom"])
-
-        total_w = left_w + main_w + right_w
-        total_h = top_h + main_h + bottom_h
-        main_x = (self.width() - total_w) / 2.0 + left_w
-        main_y = (self.height() - total_h) / 2.0 + top_h
+        box_w = max_x - min_x
+        box_h = max_y - min_y
+        ox = -min_x + (self.width() - box_w) / 2.0
+        oy = -min_y + (self.height() - box_h) / 2.0
+        mx, my = ox, oy
 
         self._draw_text(painter, main["text"], main["font"], main["color"],
-                        main_x, main_y, main_w, main_h)
+                        mx, my, main_w, main_h)
 
-        x = main_x
+        x = mx
         for seg, width, height in groups["left"]:
             x -= seg["gap"] + width
-            y = self._valign_y(seg["valign"], main_y, main_h, height)
+            y = self._valign_y(seg["valign"], my, main_h, height)
             self._draw_text(painter, seg["text"], seg["font"], seg["color"],
                             x, y, width, height)
 
-        x = main_x + main_w
+        x = mx + main_w
         for seg, width, height in groups["right"]:
             x += seg["gap"]
-            y = self._valign_y(seg["valign"], main_y, main_h, height)
+            y = self._valign_y(seg["valign"], my, main_h, height)
             self._draw_text(painter, seg["text"], seg["font"], seg["color"],
                             x, y, width, height)
             x += width
 
-        y = main_y
+        y = my
         for seg, width, height in groups["top"]:
             y -= seg["gap"] + height
-            x = main_x + (main_w - width) / 2.0
+            x = mx + (main_w - width) / 2.0
             self._draw_text(painter, seg["text"], seg["font"], seg["color"],
                             x, y, width, height)
 
-        y = main_y + main_h
+        y = my + main_h
         for seg, width, height in groups["bottom"]:
             y += seg["gap"]
-            x = main_x + (main_w - width) / 2.0
+            x = mx + (main_w - width) / 2.0
             self._draw_text(painter, seg["text"], seg["font"], seg["color"],
                             x, y, width, height)
             y += height
@@ -1724,6 +1855,10 @@ class ClockOverlay(QWidget):
             self.setCursor(Qt.SizeVerCursor)
 
     def _do_resize(self, global_pos: QPoint):
+        if self.cfg.get("auto_size", True):
+            # Ручной ресайз — значит пользователь хочет свой размер.
+            self.cfg["auto_size"] = False
+            save_config(self.cfg)
         dx = global_pos.x() - self._press_global.x()
         dy = global_pos.y() - self._press_global.y()
         geo = QRect(self._start_rect)
@@ -2329,9 +2464,27 @@ class SettingsDialog(QDialog):
         self.y_spin.setValue(fit["pos_y"])
         self.size_spin.setValue(fit["font_size"])
 
+    def _on_auto_size(self, checked):
+        self.w_spin.setEnabled(not checked)
+        self.h_spin.setEnabled(not checked)
+        self._emit()
+        if checked:
+            # оверлей уже пересчитал размер — показать актуальные числа
+            self.w_spin.blockSignals(True)
+            self.h_spin.blockSignals(True)
+            self.w_spin.setValue(int(self.cfg.get("width", MIN_W)))
+            self.h_spin.setValue(int(self.cfg.get("height", MIN_H)))
+            self.w_spin.blockSignals(False)
+            self.h_spin.blockSignals(False)
+
     def _build_window_tab(self) -> QWidget:
         page = QWidget()
         form = QFormLayout(page)
+
+        self.auto_size = QCheckBox(tr("auto_size"))
+        self.auto_size.setToolTip(tr("auto_size_tip"))
+        self.auto_size.toggled.connect(self._on_auto_size)
+        form.addRow("", self.auto_size)
 
         self.w_spin = ScrubSpinBox()
         self.w_spin.setRange(MIN_W, 3000)
@@ -2420,6 +2573,10 @@ class SettingsDialog(QDialog):
         self.tip_font.setValue(int(self.cfg.get("tooltip_font_size", 13)))
         self.locked.setChecked(bool(self.cfg.get("locked", False)))
         self.follow.setChecked(bool(self.cfg.get("follow_taskbar", True)))
+        autosize = bool(self.cfg.get("auto_size", True))
+        self.auto_size.setChecked(autosize)
+        self.w_spin.setEnabled(not autosize)
+        self.h_spin.setEnabled(not autosize)
         self.autostart.setChecked(autostart_enabled())
         self._refresh_font_button()
         self._refresh_color_buttons()
@@ -2733,6 +2890,7 @@ class SettingsDialog(QDialog):
             "pos_y": int(self.y_spin.value()),
             "tooltip_font_size": int(self.tip_font.value()),
             "follow_taskbar": self.follow.isChecked(),
+            "auto_size": self.auto_size.isChecked(),
             "locked": self.locked.isChecked(),
             "extras": [dict(e) for e in self._extras],
         })
