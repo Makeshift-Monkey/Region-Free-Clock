@@ -40,7 +40,7 @@ from zoneinfo import ZoneInfo, available_timezones
 
 APP_NAME = "Region-Free Clock"
 APP_ID = "RegionFreeClock"
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 
 
 # --------------------------------------------------------------------------

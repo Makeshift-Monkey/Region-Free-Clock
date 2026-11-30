@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.2] — 2026-11-30
+
+### Added
+
+- **Auto-size to content**: the colored background grows and shrinks to fit all
+  extra fields and texts. The size is computed from the *longest possible* text
+  of each format (`%A` → the longest weekday in the current language, `%S` →
+  `00`), so the clock does not jitter as the time changes. Manual edge-resizing
+  switches auto-size off; the option lives in *Window → Auto-size to content*.
+
+### Changed
+
+- The Russian README header now mirrors the English one (title and language
+  selector on top, smaller hero image).
+
 ## [1.1.1] — 2026-11-30
 
 ### Added

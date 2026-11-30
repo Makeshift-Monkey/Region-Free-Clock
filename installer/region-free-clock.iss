@@ -3,7 +3,7 @@
 ; Ð¢Ñ€ÐµÐ±ÑƒÐµÑ‚ Ð·Ð°Ñ€Ð°Ð½ÐµÐµ ÑÐ¾Ð±Ñ€Ð°Ð½Ð½Ñ‹Ð¹ dist\Region-Free-Clock\ (ÑÐ¼. region-free-clock.spec)
 
 #define AppName "Region-Free Clock"
-#define AppVersion "1.1.1"
+#define AppVersion "1.1.2"
 #define AppExe "Region-Free-Clock.exe"
 #define AppPublisher "Makeshift Monkey"
 #define AppUrl "https://github.com/Makeshift-Monkey/Region-Free-Clock"

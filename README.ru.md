@@ -1,15 +1,13 @@
-<p align="center">
-  <img src="docs/hero-ru.png" alt="Region-Free Clock" width="620">
-</p>
-
 <h1 align="center">Region-Free Clock</h1>
+<p align="center">
+  <a href="README.md">English</a> · <b>Русский</b>
+</p>
+<p align="center">
+  <img src="docs/hero-ru.png" alt="Region-Free Clock" width="520">
+</p>
 
 <p align="center">
   <b>Показывает время любого часового пояса прямо в панели задач Windows —<br>не меняя системные часы.</b>
-</p>
-
-<p align="center">
-  <a href="README.md">English</a> · <b>Русский</b>
 </p>
 
 <p align="center">
