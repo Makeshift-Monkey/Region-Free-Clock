@@ -141,5 +141,6 @@ Windows 10; please mention your Windows build and taskbar position in reports.
 
 ## License
 
-[MIT](LICENSE). Bundles Qt for Python (PySide6) under LGPL-3.0 — see the
-third-party section in [LICENSE](LICENSE).
+[MIT](LICENSE). Bundles Qt for Python (PySide6) under LGPL-3.0 — see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and
+[LICENSE.LGPL3.txt](LICENSE.LGPL3.txt).

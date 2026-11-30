@@ -19,21 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party components
-
-This application bundles Qt for Python (PySide6), which is licensed under the
-GNU Lesser General Public License v3 (LGPL-3.0). Qt and PySide6 are
-copyright (c) The Qt Company Ltd. and contributors.
-
-  * LGPL-3.0: https://www.gnu.org/licenses/lgpl-3.0.html
-  * Qt licensing: https://www.qt.io/licensing
-
-The bundled Qt libraries are used unmodified and are dynamically linked, so
-they can be replaced by the user. Source code for Qt/PySide6 is available at
-https://code.qt.io/ and https://code.qt.io/cgit/pyside/pyside-setup.git/
-
-Time zone data comes from the IANA tz database (public domain), packaged as
-the `tzdata` Python package.
