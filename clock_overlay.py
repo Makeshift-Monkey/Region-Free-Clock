@@ -2928,6 +2928,8 @@ def main():
     cfg = load_config()
 
     overlay = ClockOverlay(cfg)
+    # Авторазмер считался при создании — сохранить его в конфиг.
+    overlay.fit_content_size(save=True)
     if first_run:
         # Первый запуск: встать ровно над часами Windows.
         overlay.fit_to_taskbar()
