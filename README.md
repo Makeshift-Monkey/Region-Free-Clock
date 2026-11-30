@@ -1,8 +1,7 @@
-<p align="center">
-  <img src="docs/hero-en.png" alt="Region-Free Clock" width="620">
-</p>
-
 <h1 align="center">Region-Free Clock</h1>
+<p align="center">
+  <img src="docs/hero-en.png" alt="Region-Free Clock" width="520">
+</p>
 
 <p align="center">
   <b>Show the time of any time zone right in your Windows taskbar —<br>without changing the system clock.</b>
